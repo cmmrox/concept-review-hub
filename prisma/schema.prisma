@@ -1,0 +1,425 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  REVIEWER
+}
+
+enum ConceptStatus {
+  PROCESSING
+  READY
+  FAILED
+  NEEDS_REVIEW
+  ARCHIVED
+}
+
+enum IngestionStatus {
+  QUEUED
+  RUNNING
+  NEEDS_REVIEW
+  COMPLETED
+  FAILED
+}
+
+enum CommentTargetType {
+  PAGE
+  AREA
+  ELEMENT
+}
+
+enum CommentStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+  ARCHIVED
+}
+
+enum SharePermission {
+  VIEW_ONLY
+  COMMENT
+}
+
+enum ExportStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id               String                @id @default(cuid())
+  name             String
+  email            String                @unique
+  passwordHash     String
+  imageUrl         String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  sessions         Session[]
+  memberships      WorkspaceMember[]
+  invitations      WorkspaceInvitation[] @relation("InvitationCreator")
+  uploadedConcepts Concept[]             @relation("ConceptUploader")
+  createdVersions  ConceptVersion[]      @relation("ConceptVersionCreator")
+  comments         Comment[]
+  replies          CommentReply[]
+  shareLinks       ShareLink[]           @relation("ShareLinkCreator")
+  exports          ExportRecord[]        @relation("ExportCreator")
+  auditEvents      AuditEvent[]          @relation("AuditActor")
+  notifications    Notification[]
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Workspace {
+  id                String                @id @default(cuid())
+  name              String
+  slug              String                @unique
+  uploadLimitBytes  BigInt                @default(524288000)
+  storageLimitBytes BigInt                @default(10737418240)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  members           WorkspaceMember[]
+  invitations       WorkspaceInvitation[]
+  concepts          Concept[]
+  exports           ExportRecord[]
+  auditEvents       AuditEvent[]
+  notifications     Notification[]
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole
+  invitedAt   DateTime?
+  joinedAt    DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model WorkspaceInvitation {
+  id          String        @id @default(cuid())
+  workspaceId String
+  email       String
+  role        WorkspaceRole @default(REVIEWER)
+  tokenHash   String        @unique
+  createdById String?
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime      @default(now())
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy   User?         @relation("InvitationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, email])
+  @@index([expiresAt])
+}
+
+model Concept {
+  id              String           @id @default(cuid())
+  workspaceId     String
+  uploadedById    String?
+  title           String
+  slug            String
+  description     String?
+  aiSummary       String?
+  indexTheme      Json?
+  status          ConceptStatus    @default(PROCESSING)
+  entryPage       String?
+  originalZipKey  String?
+  storagePrefix   String
+  pageCount       Int              @default(0)
+  commentCount    Int              @default(0)
+  lastActivityAt  DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  uploadedBy      User?            @relation("ConceptUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  files           ConceptFile[]
+  pages           ConceptPage[]
+  links           ConceptLink[]
+  comments        Comment[]
+  versions        ConceptVersion[]
+  shareLinks      ShareLink[]
+  aiIngestionRuns AiIngestionRun[]
+  exports         ExportRecord[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, status])
+}
+
+model ConceptVersion {
+  id             String        @id @default(cuid())
+  conceptId      String
+  versionNumber  Int
+  label          String?
+  originalZipKey String
+  storagePrefix  String
+  status         ConceptStatus @default(PROCESSING)
+  entryPage      String?
+  pageCount      Int           @default(0)
+  aiSummary      String?
+  indexTheme     Json?
+  isCurrent      Boolean       @default(false)
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  concept        Concept       @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  createdBy      User?         @relation("ConceptVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  files          ConceptFile[]
+  pages          ConceptPage[]
+  links          ConceptLink[]
+  comments       Comment[]
+
+  @@unique([conceptId, versionNumber])
+  @@index([conceptId, isCurrent])
+}
+
+model ConceptFile {
+  id         String          @id @default(cuid())
+  conceptId  String
+  versionId  String?
+  path       String
+  storageKey String
+  mimeType   String?
+  sizeBytes  BigInt
+  checksum   String?
+  createdAt  DateTime        @default(now())
+  concept    Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  version    ConceptVersion? @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([conceptId, versionId, path])
+  @@index([conceptId])
+  @@index([versionId])
+}
+
+model ConceptPage {
+  id            String          @id @default(cuid())
+  conceptId     String
+  versionId     String?
+  path          String
+  title         String?
+  displayName   String?
+  summary       String?
+  sortOrder     Int             @default(0)
+  screenshotKey String?
+  isEntry       Boolean         @default(false)
+  htmlSizeBytes BigInt?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  concept       Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  version       ConceptVersion? @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  outgoingLinks ConceptLink[]   @relation("ConceptLinkFrom")
+  incomingLinks ConceptLink[]   @relation("ConceptLinkTo")
+  comments      Comment[]
+
+  @@unique([conceptId, versionId, path])
+  @@index([conceptId, isEntry])
+  @@index([versionId])
+}
+
+model ConceptLink {
+  id         String          @id @default(cuid())
+  conceptId  String
+  versionId  String?
+  fromPageId String?
+  toPageId   String?
+  href       String
+  isBroken   Boolean         @default(false)
+  createdAt  DateTime        @default(now())
+  concept    Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  version    ConceptVersion? @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  fromPage   ConceptPage?    @relation("ConceptLinkFrom", fields: [fromPageId], references: [id], onDelete: SetNull)
+  toPage     ConceptPage?    @relation("ConceptLinkTo", fields: [toPageId], references: [id], onDelete: SetNull)
+
+  @@index([conceptId, isBroken])
+  @@index([versionId])
+  @@index([fromPageId])
+  @@index([toPageId])
+}
+
+model Comment {
+  id             String              @id @default(cuid())
+  conceptId      String
+  versionId      String?
+  pageId         String?
+  authorId       String?
+  targetType     CommentTargetType
+  selector       String?
+  textSnippet    String?
+  x              Int?
+  y              Int?
+  viewportWidth  Int?
+  viewportHeight Int?
+  scrollX        Int?
+  scrollY        Int?
+  screenshotKey  String?
+  body           String
+  status         CommentStatus       @default(OPEN)
+  isInternal     Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  concept        Concept             @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  version        ConceptVersion?     @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  page           ConceptPage?        @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  author         User?               @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  replies        CommentReply[]
+  attachments    CommentAttachment[]
+
+  @@index([conceptId, status])
+  @@index([versionId])
+  @@index([pageId])
+  @@index([authorId])
+}
+
+model CommentReply {
+  id         String   @id @default(cuid())
+  commentId  String
+  authorId   String?
+  body       String
+  isInternal Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  comment    Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  author     User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([commentId])
+  @@index([authorId])
+}
+
+model CommentAttachment {
+  id         String   @id @default(cuid())
+  commentId  String
+  storageKey String
+  url        String?
+  filename   String
+  mimeType   String
+  width      Int?
+  height     Int?
+  sizeBytes  BigInt
+  createdAt  DateTime @default(now())
+  comment    Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([commentId])
+}
+
+model ShareLink {
+  id                   String          @id @default(cuid())
+  conceptId            String
+  createdById          String?
+  tokenHash            String          @unique
+  permission           SharePermission @default(VIEW_ONLY)
+  expiresAt            DateTime?
+  passwordHash         String?
+  hideInternalComments Boolean         @default(true)
+  revokedAt            DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  concept              Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  createdBy            User?           @relation("ShareLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([conceptId, revokedAt])
+}
+
+model AiIngestionRun {
+  id                  String          @id @default(cuid())
+  conceptId           String
+  status              IngestionStatus @default(QUEUED)
+  provider            String?
+  model               String?
+  codexThreadId       String?
+  promptVersion       String?
+  usedFallback        Boolean         @default(false)
+  llmError            Json?
+  llmStartedAt        DateTime?
+  llmCompletedAt      DateTime?
+  deterministicReport Json?
+  aiPlan              Json?
+  warnings            Json?
+  startedAt           DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime        @default(now())
+  concept             Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+
+  @@index([conceptId, status])
+}
+
+model ExportRecord {
+  id            String       @id @default(cuid())
+  workspaceId   String?
+  conceptId     String?
+  createdById   String?
+  status        ExportStatus @default(QUEUED)
+  schemaVersion String       @default("1.0")
+  storageKey    String?
+  summary       Json?
+  createdAt     DateTime     @default(now())
+  completedAt   DateTime?
+  workspace     Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  concept       Concept?     @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  createdBy     User?        @relation("ExportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([conceptId, createdAt])
+}
+
+model AuditEvent {
+  id          String     @id @default(cuid())
+  workspaceId String?
+  actorId     String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  createdAt   DateTime   @default(now())
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actor       User?      @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  actorId     String?
+  conceptId   String?
+  commentId   String?
+  type        String
+  title       String
+  body        String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([userId, readAt, createdAt])
+  @@index([conceptId])
+  @@index([commentId])
+}

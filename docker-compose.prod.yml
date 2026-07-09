@@ -1,0 +1,50 @@
+# Production app service. Deploys ONLY the application; it connects to an
+# already-running external PostgreSQL via DATABASE_URL in .env.production.
+# No database service is defined here by design.
+#
+#   cp .env.production.example .env.production   # then fill in real values
+#   docker compose -f docker-compose.prod.yml --profile migrate run --rm migrate   # apply migrations (on schema changes)
+#   docker compose -f docker-compose.prod.yml up -d --build                        # run the app
+#
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: runner
+    command: node server.js
+    env_file:
+      - .env.production
+    environment:
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+      NODE_ENV: "production"
+      LOCAL_STORAGE_ROOT: "/app/storage"
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - app_storage:/app/storage
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # Opt-in, one-shot migration runner. Uses the builder stage (has the Prisma CLI,
+  # schema, and migrations) to apply migrations against the external DATABASE_URL.
+  # Behind a Compose profile so it never runs on a normal `up`.
+  migrate:
+    profiles: ["migrate"]
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: builder
+    command: npx prisma migrate deploy
+    env_file:
+      - .env.production
+    restart: "no"
+
+volumes:
+  app_storage:

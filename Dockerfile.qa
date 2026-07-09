@@ -1,0 +1,16 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends zip \
+  && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json* ./
+RUN npm config set fetch-retries 5 \
+  && npm config set fetch-retry-mintimeout 20000 \
+  && npm config set fetch-retry-maxtimeout 120000 \
+  && npm config set fetch-timeout 600000 \
+  && if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+RUN npx playwright install --with-deps chromium
+COPY . .
+RUN PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 sh -c 'for attempt in 1 2 3; do npx prisma generate && exit 0; sleep 5; done; npx prisma generate'
+CMD ["npm", "run", "qa"]

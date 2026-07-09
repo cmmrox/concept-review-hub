@@ -1,0 +1,46 @@
+name: Concept Review Hub CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: concept_review_hub
+          POSTGRES_PASSWORD: concept_review_hub_password
+          POSTGRES_DB: concept_review_hub
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U concept_review_hub -d concept_review_hub"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      APP_URL: http://localhost:3000
+      AUTH_SECRET: ci-auth-secret
+      DATABASE_URL: postgresql://concept_review_hub:concept_review_hub_password@localhost:55432/concept_review_hub?schema=public
+      LOCAL_STORAGE_ROOT: ./storage
+      LLM_PROVIDER: deterministic
+      CODEX_AUTH_REQUIRED: "false"
+      SMTP_FROM: Concept Review Hub <no-reply@concept-review-hub.local>
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma validate
+      - run: npx prisma db push
+      - run: npm run qa:release
+      - run: npm run qa
+      - run: npm run build

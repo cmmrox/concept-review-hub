@@ -1,0 +1,40 @@
+# Production image for the app service.
+# - target "runner": lean standalone Next.js server (used by docker-compose.prod.yml
+#   app service and docker-compose.qa-automation.yml app-qa).
+# - target "builder": full toolchain with Prisma CLI + schema + migrations, used by
+#   the opt-in "migrate" service to run `prisma migrate deploy` against the external DB.
+# The app connects to an already-running external PostgreSQL via DATABASE_URL; this
+# image never bundles a database.
+FROM node:24-alpine AS base
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN apk add --no-cache libc6-compat openssl
+
+FROM base AS deps
+COPY package.json package-lock.json* ./
+RUN npm config set fetch-retries 5 \
+  && npm config set fetch-retry-mintimeout 20000 \
+  && npm config set fetch-retry-maxtimeout 120000 \
+  && npm config set fetch-timeout 600000 \
+  && if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+
+FROM base AS builder
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 sh -c 'for attempt in 1 2 3; do npx prisma generate && exit 0; sleep 5; done; npx prisma generate'
+# Build-time-only placeholders; real values are provided at runtime via the environment.
+ENV APP_URL=http://localhost:3000
+ENV DATABASE_URL=postgresql://build:build@localhost:5432/build?schema=public
+ENV LOCAL_STORAGE_ROOT=/app/storage
+ENV LLM_PROVIDER=deterministic
+ENV CODEX_AUTH_REQUIRED=false
+RUN npm run build
+
+FROM base AS runner
+ENV NODE_ENV=production
+ENV LOCAL_STORAGE_ROOT=/app/storage
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+EXPOSE 3000
+CMD ["node", "server.js"]

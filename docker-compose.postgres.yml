@@ -1,0 +1,25 @@
+# Local development database (PostgreSQL) as an individual service.
+# Publishes the DB port to the host so the app container (docker-compose.local.yml)
+# can reach it over the host, exactly like the app reaches a managed DB in production.
+#
+#   docker compose -f docker-compose.postgres.yml up -d
+#
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: concept_review_hub
+      POSTGRES_PASSWORD: concept_review_hub_password
+      POSTGRES_DB: concept_review_hub
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U concept_review_hub -d concept_review_hub"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres_data:

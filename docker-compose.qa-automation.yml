@@ -1,0 +1,68 @@
+# Self-contained QA automation stack: throwaway PostgreSQL, the production app
+# image, and a Playwright runner. Unlike local/prod, this is a single compose file
+# that uses the internal Docker network for service-to-service traffic (it is an
+# automation helper, so it does not need host port-forwarding). All configuration
+# comes from the dedicated, non-secret .env.qa-automation file.
+#
+#   docker compose -f docker-compose.qa-automation.yml up --build --abort-on-container-exit qa
+#
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: concept_review_hub
+      POSTGRES_PASSWORD: concept_review_hub_password
+      POSTGRES_DB: concept_review_hub
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U concept_review_hub -d concept_review_hub"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app-qa:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: runner
+    command: node server.js
+    env_file:
+      - .env.qa-automation
+    environment:
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - concept-review-web-qa
+    volumes:
+      - app_qa_storage:/app/storage
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  qa:
+    build:
+      context: .
+      dockerfile: Dockerfile.qa
+      network: host
+    env_file:
+      - .env.qa-automation
+    environment:
+      PLAYWRIGHT_BASE_URL: "http://concept-review-web-qa:3000"
+      PLAYWRIGHT_SKIP_WEBSERVER: "true"
+    depends_on:
+      app-qa:
+        condition: service_healthy
+    command: sh -c "npm run qa:docker:setup && npm run qa"
+    volumes:
+      - ./playwright-report:/app/playwright-report
+      - ./test-results:/app/test-results
+
+volumes:
+  app_qa_storage:

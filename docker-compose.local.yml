@@ -1,0 +1,46 @@
+# Local development app service (hot reload) as an individual service.
+# Requires the database from docker-compose.postgres.yml to be running first.
+# The app connects to Postgres over the host (host.docker.internal:55432) rather than
+# an internal Docker network, mirroring how it connects to a managed DB in production.
+#
+#   docker compose -f docker-compose.postgres.yml up -d
+#   docker compose -f docker-compose.local.yml up --build
+#
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: sh -c "npx prisma generate && npm run dev"
+    env_file:
+      - .env
+    environment:
+      # Reach the host-published Postgres (docker-compose.postgres.yml) over the host.
+      DATABASE_URL: "postgresql://concept_review_hub:concept_review_hub_password@host.docker.internal:55432/concept_review_hub?schema=public"
+      LOCAL_STORAGE_ROOT: "/app/storage"
+      LLM_PROVIDER: "${LLM_PROVIDER:-deterministic}"
+      CODEX_HOME: "${CODEX_HOME:-/codex-home}"
+      CODEX_MODEL: "${CODEX_MODEL:-}"
+      CODEX_TIMEOUT_MS: "${CODEX_TIMEOUT_MS:-120000}"
+      CODEX_AUTH_REQUIRED: "${CODEX_AUTH_REQUIRED:-false}"
+    # Lets host.docker.internal resolve on Linux hosts (native on macOS/Windows).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - app_node_modules:/app/node_modules
+      - app_storage:/app/storage
+      - codex_home:/codex-home
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  app_node_modules:
+  app_storage:
+  codex_home:

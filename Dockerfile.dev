@@ -1,0 +1,22 @@
+# Local development image for the app service (hot reload).
+# Used by docker-compose.local.yml. The app connects to a separately-run
+# PostgreSQL over the host (see docker-compose.local.yml DATABASE_URL).
+FROM node:24-alpine AS base
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN apk add --no-cache libc6-compat openssl
+
+FROM base AS deps
+COPY package.json package-lock.json* ./
+RUN npm config set fetch-retries 5 \
+  && npm config set fetch-retry-mintimeout 20000 \
+  && npm config set fetch-retry-maxtimeout 120000 \
+  && npm config set fetch-timeout 600000 \
+  && if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+
+FROM base AS dev
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 sh -c 'for attempt in 1 2 3; do npx prisma generate && exit 0; sleep 5; done; npx prisma generate'
+EXPOSE 3000
+CMD ["npm", "run", "dev"]
