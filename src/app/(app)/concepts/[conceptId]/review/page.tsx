@@ -156,6 +156,7 @@ export default async function ReviewPage({
         {concept.versions.map((version) => (
           <Button
             asChild
+            className="shrink-0"
             key={version.id}
             size="sm"
             variant={version.id === selectedVersion?.id ? "primary" : "secondary"}
@@ -171,6 +172,7 @@ export default async function ReviewPage({
         {pages.map((page) => (
           <Button
             asChild
+            className="shrink-0"
             key={page.id}
             size="sm"
             variant={page.id === selectedPage.id ? "primary" : "secondary"}

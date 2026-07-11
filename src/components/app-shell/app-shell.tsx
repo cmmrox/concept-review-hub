@@ -61,15 +61,15 @@ export function AppShell({
         </nav>
       </aside>
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-background/90 px-5 backdrop-blur">
-          <div>
-            <p className="text-sm font-medium">{workspaceName}</p>
-            <p className="text-xs text-muted-foreground">{role}</p>
+        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-5">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{workspaceName}</p>
+            <p className="truncate text-xs text-muted-foreground">{role}</p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="text-sm font-medium">{userName}</p>
-              <p className="text-xs text-muted-foreground">{userEmail}</p>
+          <div className="flex min-w-0 shrink-0 items-center gap-3">
+            <div className="hidden min-w-0 text-right sm:block">
+              <p className="truncate text-sm font-medium">{userName}</p>
+              <p className="truncate text-xs text-muted-foreground">{userEmail}</p>
             </div>
             <form action={logoutAction}>
               <button

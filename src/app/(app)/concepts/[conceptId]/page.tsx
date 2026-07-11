@@ -64,7 +64,7 @@ export default async function ConceptDetailPage({
             </span>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="secondary">
             <Link href={`/concepts/${concept.id}/ingestion`}>Ingestion review</Link>
           </Button>

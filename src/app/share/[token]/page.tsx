@@ -106,17 +106,17 @@ export default async function GuestSharePage({
 
   return (
     <main className="min-h-screen bg-surface">
-      <header className="flex items-center justify-between border-b border-border bg-background px-5 py-3">
-        <div>
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-background px-4 py-3 sm:px-5">
+        <div className="min-w-0">
           <p className="text-xs text-muted-foreground">Shared Concept</p>
-          <h1 className="font-semibold">{shareLink.concept.title}</h1>
+          <h1 className="truncate font-semibold">{shareLink.concept.title}</h1>
         </div>
-        <span className="rounded bg-muted px-2 py-1 text-xs font-medium">
+        <span className="shrink-0 rounded bg-muted px-2 py-1 text-xs font-medium">
           {canComment ? "Can comment" : "View only"}
         </span>
       </header>
-      <div className="grid gap-4 p-4 lg:grid-cols-[1fr_360px]">
-        <section className="rounded border border-border bg-background p-6 shadow-panel">
+      <div className="grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="min-w-0 rounded border border-border bg-background p-3 shadow-panel sm:p-6">
           {selectedPage ? (
             <SharePrototypeViewer
               conceptTitle={shareLink.concept.title}

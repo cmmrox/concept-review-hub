@@ -33,7 +33,7 @@ async function registerOwner(page: Page, prefix: string) {
 async function uploadReadyConcept(page: Page, conceptName: string) {
   const zipPath = createZipFixture({
     "index.html":
-      '<!doctype html><html><head><title>Shared Home</title></head><body><main><h1>Shared Home</h1><a href="details.html">Details</a></main></body></html>',
+      '<!doctype html><html><head><title>Shared Home</title></head><body><main><h1>Shared Home</h1><a href="details.html">Details</a><section style="height: 1400px">Tall concept content</section><footer>End of concept</footer></main></body></html>',
     "details.html":
       '<!doctype html><html><head><title>Shared Details</title></head><body><h1>Shared Details</h1><a href="index.html">Home</a></body></html>',
   });
@@ -111,7 +111,10 @@ test.describe("Stage 5 share links and guest review", () => {
     await context.close();
   });
 
-  test("enforces view-only links and revoked links for guests", async ({ browser, page }) => {
+  test("enforces view-only links and gives guests responsive concept viewing controls", async ({
+    browser,
+    page,
+  }, testInfo) => {
     const conceptName = `Shared View Concept ${Date.now()}`;
 
     await registerOwner(page, "share-view-owner");
@@ -127,15 +130,72 @@ test.describe("Stage 5 share links and guest review", () => {
       }),
     ).toBeVisible();
 
+    const zoomLevel = guestPage.getByLabel("Zoom level");
+    await expect(zoomLevel).not.toHaveText("100%");
+    await guestPage.getByRole("button", { name: "Actual size (100%)" }).click();
+    await expect(zoomLevel).toHaveText("100%");
+    await guestPage.getByRole("button", { name: "Zoom out" }).click();
+    await expect(zoomLevel).toHaveText("90%");
+    await guestPage.getByRole("button", { name: "Fit concept to viewer" }).click();
+    await expect(zoomLevel).not.toHaveText("100%");
+
+    if (testInfo.project.name === "mobile-chrome") {
+      const frame = guestPage.frames().find((candidate) => candidate !== guestPage.mainFrame());
+      expect(frame).toBeTruthy();
+      await frame!.evaluate(() => {
+        const target = document.body;
+        const startTouches = [
+          new Touch({ identifier: 1, target, clientX: 100, clientY: 180 }),
+          new Touch({ identifier: 2, target, clientX: 200, clientY: 180 }),
+        ];
+        target.dispatchEvent(
+          new TouchEvent("touchstart", {
+            bubbles: true,
+            cancelable: true,
+            touches: startTouches,
+          }),
+        );
+        const movedTouches = [
+          new Touch({ identifier: 1, target, clientX: 50, clientY: 180 }),
+          new Touch({ identifier: 2, target, clientX: 250, clientY: 180 }),
+        ];
+        target.dispatchEvent(
+          new TouchEvent("touchmove", {
+            bubbles: true,
+            cancelable: true,
+            touches: movedTouches,
+          }),
+        );
+      });
+      await expect(zoomLevel).not.toHaveText("100%");
+    }
+
+    if (process.env.QA_SCREENSHOTS === "1") {
+      await guestPage.screenshot({
+        path: `output/playwright/share-viewer-${testInfo.project.name}.png`,
+        fullPage: true,
+      });
+    }
+
     await guestPage.getByRole("button", { name: "Fullscreen" }).click();
     await expect(guestPage.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
-    await expect(guestPage.getByText("Esc to exit")).toBeVisible();
+    const guestViewport = guestPage.viewportSize();
+    if (guestViewport && guestViewport.width >= 1024) {
+      // The keyboard hint is only rendered on large screens; touch devices exit
+      // through the button instead.
+      await expect(guestPage.getByText("Esc to exit")).toBeVisible();
+    }
     await guestPage.getByLabel("Pages").selectOption({ label: "Shared Details" });
     await expect(
       guestPage.frameLocator('iframe[title^="Shared prototype preview"]').getByRole("heading", {
         name: "Shared Details",
       }),
     ).toBeVisible();
+    if (process.env.QA_SCREENSHOTS === "1") {
+      await guestPage.screenshot({
+        path: `output/playwright/share-viewer-fullscreen-${testInfo.project.name}.png`,
+      });
+    }
     await guestPage.keyboard.press("Escape");
     await expect(guestPage.getByRole("button", { name: "Fullscreen" })).toBeVisible();
     await expect(guestPage.getByRole("button", { name: "Exit fullscreen" })).toBeHidden();

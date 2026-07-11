@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAllowedPrototypePath } from "@/features/ingestion/upload-policy";
+import { isAllowedPrototypePath, isIgnoredPrototypePath } from "@/features/ingestion/upload-policy";
 
 describe("prototype upload policy", () => {
   it("allows passive documentation files included with prototypes", () => {
@@ -13,5 +13,10 @@ describe("prototype upload policy", () => {
     expect(isAllowedPrototypePath("uploads/post-process.sh")).toBe(false);
     expect(isAllowedPrototypePath("server/index.php")).toBe(false);
     expect(isAllowedPrototypePath("tools/install.exe")).toBe(false);
+  });
+
+  it("marks JSX source files as ignorable instead of review assets", () => {
+    expect(isAllowedPrototypePath("ios-frame.jsx")).toBe(false);
+    expect(isIgnoredPrototypePath("ios-frame.jsx")).toBe(true);
   });
 });

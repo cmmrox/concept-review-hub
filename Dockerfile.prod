@@ -33,6 +33,8 @@ RUN npm run build
 FROM base AS runner
 ENV NODE_ENV=production
 ENV LOCAL_STORAGE_ROOT=/app/storage
+ENV CODEX_CLI_PATH=/usr/local/bin/codex
+RUN npm install -g @openai/codex@0.144.0 --no-audit --no-fund
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static

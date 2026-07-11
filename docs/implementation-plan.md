@@ -97,7 +97,7 @@ Production release deliverable: admins can create restricted per-concept links a
 | Task | Deliverable | QA test cases | Playwright coverage |
 |---|---|---|---|
 | 5.1 Share link settings | Create, copy, regenerate, revoke, expiry, password, hide internal comments. | Token hash only stored; expired/revoked links denied; password gate enforced. | `share-settings.spec.ts` creates and revokes link. |
-| 5.2 Guest viewer | Minimal guest route for one concept only. | Guest cannot access dashboard/API workspace; page navigation stays scoped to concept. | Guest opens `/share/:token` and sees prototype/comments. |
+| 5.2 Guest viewer | Responsive guest route for one concept with Fit, 10%-200% zoom, 100% reset, fullscreen, and mobile pinch zoom. | Guest cannot access dashboard/API workspace; page navigation stays scoped to concept; Fit recalculates for viewport changes; controls remain usable at desktop and mobile widths. | Guest opens `/share/:token`, fits and zooms a tall prototype, pinches on mobile, navigates pages in fullscreen, and sees comments. |
 | 5.3 Guest comments optional | Guest name prompt and comment permission mode. | View-only hides composer; comment mode requires name; internal comments hidden. | Guest adds comment only when link permits. |
 | 5.4 Access logs | Track guest access, created links, revocations, failed password attempts. | Log does not store raw token; rate limit repeated failures. | Share settings access log updates. |
 

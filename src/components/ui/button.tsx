@@ -37,7 +37,7 @@ export function Button(props: ButtonProps | ButtonLinkProps) {
   const variant = props.variant ?? "primary";
   const size = props.size ?? "md";
   const className = cn(
-    "focus-ring inline-flex items-center justify-center gap-2 rounded font-medium transition disabled:pointer-events-none disabled:opacity-50",
+    "focus-ring inline-flex items-center justify-center gap-2 whitespace-nowrap rounded font-medium transition disabled:pointer-events-none disabled:opacity-50",
     variants[variant],
     sizes[size],
     props.className,

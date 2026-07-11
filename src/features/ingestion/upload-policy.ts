@@ -34,3 +34,9 @@ export function isAllowedPrototypePath(filePath: string) {
   }
   return allowedPrototypeExtensions.has(extension);
 }
+
+const ignoredPrototypeExtensions = new Set([".jsx"]);
+
+export function isIgnoredPrototypePath(filePath: string) {
+  return ignoredPrototypeExtensions.has(path.extname(filePath).toLowerCase());
+}

@@ -59,8 +59,8 @@ export function ReviewPinForm({
   }
 
   return (
-    <div className="grid min-h-[calc(100vh-14rem)] gap-4 xl:grid-cols-[1fr_340px]">
-      <section className="rounded border border-border bg-background shadow-panel">
+    <div className="grid min-h-[calc(100vh-14rem)] gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <section className="min-w-0 rounded border border-border bg-background shadow-panel">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
           <div>
             <p className="text-xs text-muted-foreground">Review canvas</p>
@@ -115,7 +115,7 @@ export function ReviewPinForm({
         <div className="overflow-auto bg-muted p-3" data-testid="prototype-canvas">
           <div
             className={cn(
-              "relative mx-auto h-[680px] max-w-full overflow-hidden bg-surface transition-[width]",
+              "relative mx-auto h-[65dvh] max-w-full overflow-hidden bg-surface transition-[width] sm:h-[680px]",
               viewport.label !== "Desktop" && "rounded border border-border shadow-panel",
             )}
             data-testid="prototype-frame"

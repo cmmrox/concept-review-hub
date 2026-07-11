@@ -122,8 +122,8 @@ export default async function IngestionReviewPage({
         </div>
       ) : null}
 
-      <section className="grid gap-4 xl:grid-cols-[320px_1fr_360px]">
-        <div className="rounded border border-border bg-background shadow-panel">
+      <section className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)_360px]">
+        <div className="min-w-0 rounded border border-border bg-background shadow-panel">
           <div className="border-b border-border p-4">
             <h2 className="font-semibold">Detected files</h2>
             <p className="text-sm text-muted-foreground">{extractedFiles.length} files extracted</p>
@@ -135,7 +135,7 @@ export default async function IngestionReviewPage({
               <ul className="space-y-2 text-sm">
                 {extractedFiles.map((file) => (
                   <li className="rounded border border-border px-3 py-2" key={file.id}>
-                    <span className="font-medium">{file.path}</span>
+                    <span className="break-all font-medium">{file.path}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {file.mimeType ?? "unknown"}
                     </span>
@@ -146,7 +146,7 @@ export default async function IngestionReviewPage({
           </div>
         </div>
 
-        <div className="rounded border border-border bg-background shadow-panel">
+        <div className="min-w-0 rounded border border-border bg-background shadow-panel">
           <div className="border-b border-border p-4">
             <h2 className="font-semibold">Detected HTML pages</h2>
             <p className="text-sm text-muted-foreground">
@@ -155,10 +155,10 @@ export default async function IngestionReviewPage({
           </div>
           <div className="divide-y divide-border">
             {concept.pages.map((page) => (
-              <div className="grid gap-3 p-4 md:grid-cols-[1fr_90px]" key={page.id}>
-                <div>
+              <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_90px]" key={page.id}>
+                <div className="min-w-0">
                   <p className="font-medium">{resolvePageDisplayName(page)}</p>
-                  <p className="text-sm text-muted-foreground">{page.path}</p>
+                  <p className="break-all text-sm text-muted-foreground">{page.path}</p>
                   {page.summary ? (
                     <p className="mt-1 text-sm text-muted-foreground">{page.summary}</p>
                   ) : null}
@@ -172,7 +172,7 @@ export default async function IngestionReviewPage({
           </div>
         </div>
 
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <div className="rounded border border-border bg-background p-4 shadow-panel">
             <h2 className="font-semibold">AI navigation plan</h2>
             <p className="mt-2 text-sm text-muted-foreground">

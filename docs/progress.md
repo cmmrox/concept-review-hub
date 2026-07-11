@@ -160,7 +160,9 @@ Deliverables:
 - Share-link revocation workflow.
 - Guest `/share/:token` route with invalid, expired, and revoked link handling.
 - Password gate for protected links using HTTP-only unlock cookie.
-- Guest-scoped prototype viewer for a single concept.
+- Guest-scoped responsive prototype viewer for a single concept.
+- Fit-to-view, 10%-200% zoom, 100% reset, and visible zoom percentage in standard and fullscreen modes.
+- Two-finger pinch zoom inside the concept on touch devices, with responsive mobile fullscreen controls.
 - Guest object-serving API route for shared prototype files.
 - View-only share mode.
 - Comment-enabled share mode with guest name prompt.
@@ -176,6 +178,9 @@ Verification:
   - guest wrong-password rejection
   - guest password unlock
   - shared prototype iframe rendering from guest file route
+  - tall-page Fit mode, zoom in/out, and 100% reset
+  - mobile two-finger pinch zoom and narrow fullscreen toolbar layout
+  - desktop and mobile fullscreen page navigation
   - guest public comment creation
   - view-only links hiding the guest composer
   - revoked links becoming unavailable

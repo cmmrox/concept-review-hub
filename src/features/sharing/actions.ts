@@ -2,6 +2,7 @@
 
 import { hash, verify } from "@node-rs/argon2";
 import { SharePermission, CommentTargetType, WorkspaceRole } from "@prisma/client";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -206,6 +207,7 @@ export async function unlockShareLinkAction(formData: FormData) {
     },
   });
 
+  revalidatePath(`/share/${parsed.token}`);
   redirect(`/share/${parsed.token}`);
 }
 
@@ -273,5 +275,6 @@ export async function createGuestCommentAction(formData: FormData) {
     return created;
   });
 
+  revalidatePath(`/share/${parsed.token}`);
   redirect(`/share/${parsed.token}?pageId=${page.id}#comment-${comment.id}`);
 }

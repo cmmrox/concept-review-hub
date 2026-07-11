@@ -60,8 +60,8 @@ export default async function ExportsPage({
         </p>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
-        <section className="rounded border border-border bg-background p-6 shadow-panel">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <section className="min-w-0 rounded border border-border bg-background p-4 shadow-panel sm:p-6">
           <h2 className="font-semibold">Generate export</h2>
           {concepts.length === 0 ? (
             <p className="mt-4 text-sm text-muted-foreground">
@@ -104,7 +104,7 @@ export default async function ExportsPage({
           )}
         </section>
 
-        <aside className="rounded border border-border bg-slate-950 p-5 text-slate-100 shadow-panel">
+        <aside className="min-w-0 rounded border border-border bg-slate-950 p-5 text-slate-100 shadow-panel">
           <h2 className="font-semibold">JSON preview</h2>
           <pre className="mt-4 max-h-[420px] overflow-auto text-xs leading-6 text-slate-300">
             {JSON.stringify(
@@ -153,8 +153,8 @@ export default async function ExportsPage({
             {exports.map((record) => {
               const summary = (record.summary ?? {}) as ExportSummary;
               return (
-                <article className="grid gap-4 p-4 lg:grid-cols-[1fr_160px_160px]" key={record.id}>
-                  <div>
+                <article className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_160px_160px]" key={record.id}>
+                  <div className="min-w-0">
                     <p className="font-medium">{record.concept?.title ?? "Workspace export"}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {record.status} · schema {record.schemaVersion} ·{" "}

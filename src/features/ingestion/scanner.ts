@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import * as cheerio from "cheerio";
 import yauzl from "yauzl";
 
-import { isAllowedPrototypePath } from "@/features/ingestion/upload-policy";
+import { isAllowedPrototypePath, isIgnoredPrototypePath } from "@/features/ingestion/upload-policy";
 import { resolvePageDisplayName } from "@/lib/friendly-page-name";
 import type { NavigationPagePlan } from "@/server/llm/types";
 
@@ -179,6 +179,10 @@ export async function readZipEntries(buffer: Buffer) {
       try {
         const normalizedPath = normalizeZipPath(entry.fileName);
         if (isDirectoryPath(normalizedPath)) {
+          zip.readEntry();
+          return;
+        }
+        if (isIgnoredPrototypePath(normalizedPath)) {
           zip.readEntry();
           return;
         }
