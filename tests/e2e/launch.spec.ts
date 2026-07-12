@@ -221,7 +221,7 @@ test.describe("Stage 9 production launch hardening", () => {
     await page.getByRole("button", { name: "Start ingestion" }).click();
 
     await expect(page).toHaveURL(/\/concepts\/concept_/);
-    await expect(page.getByText("Processing", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Ingestion review" })).toBeVisible();
   });
 });

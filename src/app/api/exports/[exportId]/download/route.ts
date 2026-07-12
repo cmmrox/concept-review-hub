@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { WorkspaceRole } from "@prisma/client";
 
+import { tryRecordAuditEvent } from "@/features/audit/log";
 import { requireWorkspaceRole } from "@/features/auth/session";
 import { prisma } from "@/lib/prisma";
-import { getObjectBuffer } from "@/server/storage/objects";
+import { getObjectBufferIfExists } from "@/server/storage/objects";
 
 export async function GET(
   _request: Request,
@@ -28,17 +29,18 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const body = await getObjectBuffer(exportRecord.storageKey);
+  const body = await getObjectBufferIfExists(exportRecord.storageKey);
+  if (!body) {
+    return new NextResponse("Not found", { status: 404 });
+  }
 
-  await prisma.auditEvent.create({
-    data: {
-      workspaceId: session.workspace!.id,
-      actorId: session.user.id,
-      action: "export.downloaded",
-      entityType: "ExportRecord",
-      entityId: exportRecord.id,
-      metadata: { conceptId: exportRecord.conceptId },
-    },
+  await tryRecordAuditEvent({
+    workspaceId: session.workspace!.id,
+    actorId: session.user.id,
+    action: "export.downloaded",
+    entityType: "ExportRecord",
+    entityId: exportRecord.id,
+    metadata: { conceptId: exportRecord.conceptId },
   });
 
   return new NextResponse(body, {

@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { recordAuditEvent } from "@/features/audit/log";
 import { createRawToken, hashToken, requireWorkspaceRole } from "@/features/auth/session";
 import {
   findValidShareLink,
@@ -68,9 +69,16 @@ export async function createShareLinkAction(formData: FormData) {
 
   const concept = await prisma.concept.findFirst({
     where: { id: parsed.conceptId, workspaceId: session.workspace!.id },
-    select: { id: true },
+    include: {
+      versions: {
+        where: { isCurrent: true },
+        select: { id: true },
+        take: 1,
+      },
+    },
   });
-  if (!concept) {
+  const currentVersion = concept?.versions[0];
+  if (!concept || !currentVersion) {
     redirect("/concepts?error=not-found");
   }
 
@@ -85,6 +93,7 @@ export async function createShareLinkAction(formData: FormData) {
     const shareLink = await tx.shareLink.create({
       data: {
         conceptId: concept.id,
+        versionId: currentVersion.id,
         createdById: session.user.id,
         tokenHash: hashToken(token),
         permission: parsed.permission,
@@ -94,20 +103,19 @@ export async function createShareLinkAction(formData: FormData) {
       },
     });
 
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "share_link.created",
-        entityType: "ShareLink",
-        entityId: shareLink.id,
-        metadata: {
-          conceptId: concept.id,
-          permission: parsed.permission,
-          expiresAt,
-          passwordProtected: Boolean(passwordHash),
-          hideInternalComments: parsed.hideInternalComments,
-        },
+    await recordAuditEvent(tx, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "share_link.created",
+      entityType: "ShareLink",
+      entityId: shareLink.id,
+      metadata: {
+        conceptId: concept.id,
+        versionId: currentVersion.id,
+        permission: parsed.permission,
+        expiresAt,
+        passwordProtected: Boolean(passwordHash),
+        hideInternalComments: parsed.hideInternalComments,
       },
     });
   });
@@ -139,15 +147,13 @@ export async function revokeShareLinkAction(formData: FormData) {
       where: { id: shareLink.id },
       data: { revokedAt: new Date() },
     }),
-    prisma.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "share_link.revoked",
-        entityType: "ShareLink",
-        entityId: shareLink.id,
-        metadata: { conceptId: parsed.conceptId },
-      },
+    recordAuditEvent(prisma, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "share_link.revoked",
+      entityType: "ShareLink",
+      entityId: shareLink.id,
+      metadata: { conceptId: parsed.conceptId },
     }),
   ]);
 
@@ -176,14 +182,12 @@ export async function unlockShareLinkAction(formData: FormData) {
 
   const validPassword = await verify(shareLink.passwordHash, parsed.password);
   if (!validPassword) {
-    await prisma.auditEvent.create({
-      data: {
-        workspaceId: shareLink.concept.workspaceId,
-        action: "share_link.password_failed",
-        entityType: "ShareLink",
-        entityId: shareLink.id,
-        metadata: { conceptId: shareLink.conceptId },
-      },
+    await recordAuditEvent(prisma, {
+      workspaceId: shareLink.concept.workspaceId,
+      action: "share_link.password_failed",
+      entityType: "ShareLink",
+      entityId: shareLink.id,
+      metadata: { conceptId: shareLink.conceptId },
     });
     redirect(`/share/${parsed.token}?error=invalid-password`);
   }
@@ -197,14 +201,12 @@ export async function unlockShareLinkAction(formData: FormData) {
     maxAge: 60 * 60 * 8,
   });
 
-  await prisma.auditEvent.create({
-    data: {
-      workspaceId: shareLink.concept.workspaceId,
-      action: "share_link.unlocked",
-      entityType: "ShareLink",
-      entityId: shareLink.id,
-      metadata: { conceptId: shareLink.conceptId },
-    },
+  await recordAuditEvent(prisma, {
+    workspaceId: shareLink.concept.workspaceId,
+    action: "share_link.unlocked",
+    entityType: "ShareLink",
+    entityId: shareLink.id,
+    metadata: { conceptId: shareLink.conceptId },
   });
 
   revalidatePath(`/share/${parsed.token}`);
@@ -241,8 +243,13 @@ export async function createGuestCommentAction(formData: FormData) {
   }
 
   const page = await prisma.conceptPage.findFirst({
-    where: { id: parsed.pageId, conceptId: parsed.conceptId },
-    select: { id: true },
+    where: {
+      id: parsed.pageId,
+      conceptId: parsed.conceptId,
+      versionId: shareLink.versionId,
+      isReviewEnabled: true,
+    },
+    select: { id: true, versionId: true },
   });
   if (!page) {
     redirect(`/share/${parsed.token}?error=page-not-found`);
@@ -252,6 +259,7 @@ export async function createGuestCommentAction(formData: FormData) {
     const created = await tx.comment.create({
       data: {
         conceptId: parsed.conceptId,
+        versionId: page.versionId,
         pageId: page.id,
         authorId: null,
         targetType: CommentTargetType.PAGE,
@@ -263,14 +271,12 @@ export async function createGuestCommentAction(formData: FormData) {
       where: { id: parsed.conceptId },
       data: { commentCount: { increment: 1 }, lastActivityAt: new Date() },
     });
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: shareLink.concept.workspaceId,
-        action: "share_link.guest_comment_created",
-        entityType: "Comment",
-        entityId: created.id,
-        metadata: { conceptId: parsed.conceptId, shareLinkId: shareLink.id },
-      },
+    await recordAuditEvent(tx, {
+      workspaceId: shareLink.concept.workspaceId,
+      action: "share_link.guest_comment_created",
+      entityType: "Comment",
+      entityId: created.id,
+      metadata: { conceptId: parsed.conceptId, shareLinkId: shareLink.id },
     });
     return created;
   });

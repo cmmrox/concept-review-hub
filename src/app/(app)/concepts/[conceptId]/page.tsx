@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { humanConceptStatus } from "@/features/concepts/format";
+import { DeleteConceptForm } from "@/features/concepts/delete-concept-form";
+import { PageManager } from "@/features/concepts/page-manager";
+import { listManagementPages } from "@/features/concepts/page-review-policy";
 import { requireSession } from "@/features/auth/session";
 import {
   createShareLinkAction,
@@ -18,10 +21,10 @@ export default async function ConceptDetailPage({
   searchParams,
 }: {
   params: Promise<{ conceptId: string }>;
-  searchParams: Promise<{ error?: string; shareToken?: string; revoked?: string }>;
+  searchParams: Promise<{ error?: string; shareToken?: string; revoked?: string; versionId?: string }>;
 }) {
   const { conceptId } = await params;
-  const { error, revoked, shareToken } = await searchParams;
+  const { error, revoked, shareToken, versionId } = await searchParams;
   const session = await requireSession();
   const concept = await prisma.concept.findFirst({
     where: {
@@ -41,11 +44,10 @@ export default async function ConceptDetailPage({
 
   const canExport = session.membership?.role === "OWNER" || session.membership?.role === "ADMIN";
   const currentVersion = concept.versions.find((version) => version.isCurrent) ?? concept.versions[0] ?? null;
-  const pages = currentVersion
-    ? await prisma.conceptPage.findMany({
-        where: { conceptId: concept.id, versionId: currentVersion.id },
-        orderBy: [{ sortOrder: "asc" }, { path: "asc" }],
-      })
+  const selectedVersion =
+    concept.versions.find((version) => version.id === versionId) ?? currentVersion;
+  const pages = selectedVersion
+    ? await listManagementPages(concept.id, selectedVersion.id)
     : [];
 
   return (
@@ -57,10 +59,10 @@ export default async function ConceptDetailPage({
           <div className="mt-3 flex flex-wrap gap-2">
             <StatusBadge status={humanConceptStatus(concept.status)} />
             <span className="rounded bg-muted px-2 py-1 text-xs font-medium">
-              Entry: {concept.entryPage ?? "Pending ingestion"}
+              Entry: {selectedVersion?.entryPage ?? "Pending ingestion"}
             </span>
             <span className="rounded bg-muted px-2 py-1 text-xs font-medium">
-              {currentVersion?.label ?? "Version pending"}
+              {selectedVersion?.label ?? "Version pending"}
             </span>
           </div>
         </div>
@@ -80,33 +82,35 @@ export default async function ConceptDetailPage({
       </header>
       {error ? (
         <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
+          {error === "delete-confirmation"
+            ? "The confirmation did not match the concept name. The concept was not deleted."
+            : error}
         </p>
       ) : null}
       <section className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="rounded border border-border bg-background shadow-panel">
-          <div className="border-b border-border p-4">
-            <h2 className="font-semibold">Pages</h2>
-          </div>
-          {pages.length === 0 ? (
-            <div className="p-6 text-sm text-muted-foreground">
-              Page records will appear after ingestion scans this ZIP.
-            </div>
+          {selectedVersion ? (
+            <PageManager
+              canManage={canExport}
+              conceptId={concept.id}
+              initialPages={pages.map((page) => ({
+                id: page.id,
+                path: page.path,
+                displayName: resolvePageDisplayName(page),
+                isReviewEnabled: page.isReviewEnabled,
+                commentCount: page._count.comments,
+              }))}
+              initialRevision={selectedVersion.pageConfigRevision}
+              key={selectedVersion.id}
+              selectedVersionId={selectedVersion.id}
+              versions={concept.versions.map((version) => ({
+                id: version.id,
+                label: version.label ?? `Version ${version.versionNumber}`,
+                isCurrent: version.isCurrent,
+              }))}
+            />
           ) : (
-            <div className="divide-y divide-border">
-              {pages.map((page) => (
-                <div className="grid gap-3 p-4 md:grid-cols-[1fr_120px_120px]" key={page.path}>
-                  <div>
-                    <p className="font-medium">{resolvePageDisplayName(page)}</p>
-                    <p className="text-sm text-muted-foreground">{page.path}</p>
-                  </div>
-                  <p className="text-sm text-muted-foreground">0 comments</p>
-                  <Button asChild size="sm" variant="secondary">
-                    <Link href={`/concepts/${concept.id}/review?versionId=${currentVersion?.id}&pageId=${page.id}`}>Open</Link>
-                  </Button>
-                </div>
-              ))}
-            </div>
+            <div className="p-6 text-sm text-muted-foreground">Upload a version to manage its pages.</div>
           )}
         </div>
         <aside className="space-y-4">
@@ -261,6 +265,16 @@ export default async function ConceptDetailPage({
               )}
             </div>
           </div>
+          {canExport ? (
+            <div className="rounded border border-red-300 bg-red-50 p-4 shadow-panel">
+              <h2 className="font-semibold text-red-900">Danger zone</h2>
+              <p className="mt-2 text-sm text-red-800">
+                Permanently deletes every version, file, page, comment, attachment, share link,
+                notification, and generated export belonging to this concept. This cannot be undone.
+              </p>
+              <DeleteConceptForm conceptId={concept.id} conceptTitle={concept.title} />
+            </div>
+          ) : null}
         </aside>
       </section>
     </div>

@@ -58,8 +58,7 @@ async function uploadReadyConceptWithComment(page: Page, conceptName: string) {
   await page.getByRole("button", { name: "Start ingestion" }).click();
   await expect(page).toHaveURL(/\/concepts\/concept_/);
   await page.getByRole("link", { name: "Ingestion review" }).click();
-  await page.getByRole("button", { name: "Run scan again" }).click();
-  await expect(page.getByText("Ready")).toBeVisible();
+  await expect(page.getByText("Run: COMPLETED", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Open review" }).click();
   await page.getByRole("button", { name: "Place pin" }).click();
   await expect(page.getByTestId("pin-placement-overlay")).toBeVisible();
@@ -136,10 +135,12 @@ test.describe("Stage 6 Claude-ready exports", () => {
       return Buffer.concat(chunks).toString("utf8");
     }));
 
-    expect(json.schemaVersion).toBe("1.0");
+    expect(json.schemaVersion).toBe("1.1");
     expect(json.instructionsForClaude).toContain("prototype structure");
     expect(json.concepts[0].title).toBe(conceptName);
     expect(json.concepts[0].pages).toHaveLength(2);
+    expect(json.concepts[0].pages.every((exportedPage: { isReviewEnabled: boolean }) => exportedPage.isReviewEnabled)).toBe(true);
+    expect(json.concepts[0].reviewConfigurations[0].pageConfigRevision).toBe(0);
     expect(json.concepts[0].comments[0].body).toBe("Export this unresolved review comment.");
     expect(json.concepts[0].links.length).toBeGreaterThan(0);
     expect(json.concepts[0].ingestion.length).toBeGreaterThan(0);

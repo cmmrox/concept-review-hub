@@ -4,6 +4,7 @@ import { WorkspaceRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { recordAuditEvent } from "@/features/audit/log";
 import { requireWorkspaceRole } from "@/features/auth/session";
 import { prisma } from "@/lib/prisma";
 
@@ -73,19 +74,17 @@ export async function updateMemberRoleAction(formData: FormData) {
       where: { id: member.id },
       data: { role: parsed.data.role },
     });
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "workspace.member_role_updated",
-        entityType: "workspace_member",
-        entityId: member.id,
-        metadata: {
-          memberUserId: member.userId,
-          email: member.user.email,
-          previousRole: member.role,
-          nextRole: parsed.data.role,
-        },
+    await recordAuditEvent(tx, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "workspace.member_role_updated",
+      entityType: "workspace_member",
+      entityId: member.id,
+      metadata: {
+        memberUserId: member.userId,
+        email: member.user.email,
+        previousRole: member.role,
+        nextRole: parsed.data.role,
       },
     });
   });
@@ -124,18 +123,16 @@ export async function removeMemberAction(formData: FormData) {
 
   await prisma.$transaction(async (tx) => {
     await tx.workspaceMember.delete({ where: { id: member.id } });
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "workspace.member_removed",
-        entityType: "workspace_member",
-        entityId: member.id,
-        metadata: {
-          memberUserId: member.userId,
-          email: member.user.email,
-          role: member.role,
-        },
+    await recordAuditEvent(tx, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "workspace.member_removed",
+      entityType: "workspace_member",
+      entityId: member.id,
+      metadata: {
+        memberUserId: member.userId,
+        email: member.user.email,
+        role: member.role,
       },
     });
   });
@@ -169,19 +166,17 @@ export async function updateWorkspaceLimitsAction(formData: FormData) {
         storageLimitBytes,
       },
     });
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "workspace.limits_updated",
-        entityType: "workspace",
-        entityId: session.workspace!.id,
-        metadata: {
-          previousUploadLimitBytes: previous.uploadLimitBytes.toString(),
-          nextUploadLimitBytes: uploadLimitBytes.toString(),
-          previousStorageLimitBytes: previous.storageLimitBytes.toString(),
-          nextStorageLimitBytes: storageLimitBytes.toString(),
-        },
+    await recordAuditEvent(tx, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "workspace.limits_updated",
+      entityType: "workspace",
+      entityId: session.workspace!.id,
+      metadata: {
+        previousUploadLimitBytes: previous.uploadLimitBytes.toString(),
+        nextUploadLimitBytes: uploadLimitBytes.toString(),
+        previousStorageLimitBytes: previous.storageLimitBytes.toString(),
+        nextStorageLimitBytes: storageLimitBytes.toString(),
       },
     });
   });

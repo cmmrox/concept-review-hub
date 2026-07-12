@@ -8,7 +8,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   timeout: 60_000,
-  workers: 2,
+  // The suite mutates a shared PostgreSQL/local-storage environment. A single worker
+  // keeps rate-limit, ingestion, and server-action assertions deterministic.
+  workers: 1,
   reporter: [["html"], ["list"]],
   use: {
     baseURL,

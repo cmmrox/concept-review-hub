@@ -5,6 +5,7 @@ import {
   createGuestCommentAction,
   unlockShareLinkAction,
 } from "@/features/sharing/actions";
+import { tryRecordAuditEvent } from "@/features/audit/log";
 import { findValidShareLink, isShareUnlocked } from "@/features/sharing/access";
 import { SharePrototypeViewer } from "@/features/sharing/share-prototype-viewer";
 import { prisma } from "@/lib/prisma";
@@ -73,20 +74,18 @@ export default async function GuestSharePage({
     );
   }
 
-  await prisma.auditEvent.create({
-    data: {
-      workspaceId: shareLink.concept.workspaceId,
-      action: "share_link.visited",
-      entityType: "ShareLink",
-      entityId: shareLink.id,
-      metadata: { conceptId: shareLink.conceptId },
-    },
+  await tryRecordAuditEvent({
+    workspaceId: shareLink.concept.workspaceId,
+    action: "share_link.visited",
+    entityType: "ShareLink",
+    entityId: shareLink.id,
+    metadata: { conceptId: shareLink.conceptId },
   });
 
   const selectedPage =
-    shareLink.concept.pages.find((page) => page.id === pageId) ??
-    shareLink.concept.pages.find((page) => page.path === shareLink.concept.entryPage) ??
-    shareLink.concept.pages[0];
+    shareLink.version.pages.find((page) => page.id === pageId) ??
+    shareLink.version.pages.find((page) => page.path === shareLink.version.entryPage) ??
+    shareLink.version.pages[0];
 
   const comments = selectedPage
     ? await prisma.comment.findMany({
@@ -121,7 +120,7 @@ export default async function GuestSharePage({
             <SharePrototypeViewer
               conceptTitle={shareLink.concept.title}
               key={selectedPage.id}
-              pages={shareLink.concept.pages.map((page) => ({
+              pages={shareLink.version.pages.map((page) => ({
                 id: page.id,
                 path: page.path,
                 title: page.title,

@@ -2,6 +2,7 @@ import "server-only";
 
 import { ConceptStatus, IngestionStatus, Prisma } from "@prisma/client";
 
+import { recordAuditEvent } from "@/features/audit/log";
 import { scanConceptZip } from "@/features/ingestion/scanner";
 import { renderThemedReviewIndex } from "@/features/ingestion/review-index-template";
 import { thumbnailPathFor } from "@/features/ingestion/thumbnail-paths";
@@ -199,6 +200,7 @@ export async function processConceptIngestion(conceptId: string) {
             displayName: bundle.plan.label,
             summary: bundle.plan.description,
             sortOrder: index,
+            isReviewEnabled: true,
             screenshotKey: bundle.thumbnailPath,
             isEntry: !scan.generatedReviewIndex && bundle.page.path === scan.entryCandidate,
             htmlSizeBytes: BigInt(scan.files.find((file) => file.path === bundle.page.path)?.sizeBytes ?? 0),
@@ -217,6 +219,8 @@ export async function processConceptIngestion(conceptId: string) {
             displayName: concept.title,
             summary: navigationPlanning.plan.conceptSummary ?? null,
             sortOrder: -1,
+            isReviewEnabled: true,
+            isGeneratedReviewIndex: true,
             isEntry: true,
             htmlSizeBytes: BigInt(reviewIndexHtml.byteLength),
           },
@@ -286,17 +290,15 @@ export async function processConceptIngestion(conceptId: string) {
           warnings: navigationPlanning.plan.warnings,
         },
       });
-      await tx.auditEvent.create({
-        data: {
-          workspaceId: concept.workspaceId,
-          action: "concept.ingested",
-          entityType: "concept",
-          entityId: conceptId,
-          metadata: {
-            status: nextStatus,
-            warnings: scan.warnings,
-            generatedReviewIndex: scan.generatedReviewIndex,
-          },
+      await recordAuditEvent(tx, {
+        workspaceId: concept.workspaceId,
+        action: "concept.ingested",
+        entityType: "concept",
+        entityId: conceptId,
+        metadata: {
+          status: nextStatus,
+          warnings: scan.warnings,
+          generatedReviewIndex: scan.generatedReviewIndex,
         },
       });
     }, { timeout: 30_000 });

@@ -44,8 +44,7 @@ async function uploadReadyConcept(page: Page, conceptName: string) {
   await page.getByRole("button", { name: "Start ingestion" }).click();
   await expect(page).toHaveURL(/\/concepts\/concept_/);
   await page.getByRole("link", { name: "Ingestion review" }).click();
-  await page.getByRole("button", { name: "Run scan again" }).click();
-  await expect(page.getByText("Ready", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Run: COMPLETED", { exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("link", { name: "Concept detail" }).click();
 }
 

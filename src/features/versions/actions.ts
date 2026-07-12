@@ -3,6 +3,7 @@
 import { ConceptStatus } from "@prisma/client";
 import { redirect } from "next/navigation";
 
+import { recordAuditEvent } from "@/features/audit/log";
 import { requireWorkspaceRole } from "@/features/auth/session";
 import { processConceptIngestion } from "@/features/ingestion/processor";
 import { assertZipFile } from "@/features/ingestion/upload-policy";
@@ -66,7 +67,7 @@ export async function uploadConceptVersionAction(formData: FormData) {
       where: { conceptId: concept.id },
       data: { isCurrent: false },
     });
-    await tx.conceptVersion.create({
+    const createdVersion = await tx.conceptVersion.create({
       data: {
         conceptId: concept.id,
         versionNumber: nextVersionNumber,
@@ -100,15 +101,13 @@ export async function uploadConceptVersionAction(formData: FormData) {
         },
       },
     });
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "concept.version_uploaded",
-        entityType: "ConceptVersion",
-        entityId: concept.id,
-        metadata: { versionNumber: nextVersionNumber, originalZipKey },
-      },
+    await recordAuditEvent(tx, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "concept.version_uploaded",
+      entityType: "ConceptVersion",
+      entityId: createdVersion.id,
+      metadata: { conceptId: concept.id, versionNumber: nextVersionNumber, originalZipKey },
     });
   });
 

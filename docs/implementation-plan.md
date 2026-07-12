@@ -62,6 +62,7 @@ Production release deliverable: authenticated users can upload static prototype 
 | 2.3 Local storage adapter | Filesystem upload helpers for original ZIP and extracted assets. | Storage root exists; object key includes workspace/concept scope; authenticated routes can read stored files. | API integration, not direct UI. |
 | 2.4 In-app ingestion | App process starts ingestion after upload; concept status updates to Processing/Ready/Failed. | One ingestion run per upload; failed run writes status. | Upload flow reaches completed or failed ingestion state. |
 | 2.5 Upload audit | Audit event for upload start/failure/success. | Audit metadata includes concept id, user id, size, filename. | Settings/audit UI covered in later stage. |
+| 2.6 Concept deletion | Owner/admin exact-title deletion with complete relational and filesystem cleanup. See `docs/concept-deletion.md`. | Workspace isolation; confirmation validation; cascade and non-cascade rows; concept and export objects; append-only audit history retained plus a `concept.deleted` event. | `concept-deletion.spec.ts` deletes a fully populated concept and verifies every owned artifact is gone. |
 
 ## Stage 3: Deterministic Ingestion, AI Navigation, And Review Index
 
@@ -123,6 +124,7 @@ Production release deliverable: production collaboration features for active rev
 | 7.3 Concept versions | Re-upload concept as new version with previous feedback preserved. | Version history; default latest; old version still reviewable. | Upload v2 and switch between versions. |
 | 7.4 Target drift handling | Preserve selector + coordinates + screenshot context across versions. | Missing selector flagged; unresolved comments remain findable. | Open old comment on new version and see drift warning. |
 | 7.5 Advanced filters | Filter comments by status, page, target, user, attachment, version. | Combined filters correct; saved filter state optional. | Feedback inbox filter matrix. |
+| 7.6 Page review management | Per-version page ordering and reversible review visibility, consistently enforced for internal review, guest shares, generated indexes, and exports. See `docs/page-review-management.md` and `impl-plans/page-review-management/`. | Atomic reorder/visibility updates; permission and version isolation; disabled HTML denial; historical feedback preservation. | `page-management.spec.ts` plus review/share/security/export regression. |
 
 ## Stage 8: Admin, Security, Observability, And Operations
 
@@ -131,7 +133,7 @@ Production release deliverable: operational controls needed for safe production 
 | Task | Deliverable | QA test cases | Playwright coverage |
 |---|---|---|---|
 | 8.1 Workspace settings | Members, roles, storage usage, ZIP limits, local storage status. | Cannot break last owner; limits apply to upload API; settings audited. | Settings role and limit updates. |
-| 8.2 Audit log UI | Searchable audit log for uploads, deletes, exports, share links, role changes. | Audit entries immutable; filters work; sensitive data redacted. | Audit log filter by action/entity. |
+| 8.2 Audit log UI | Searchable audit log covering every user action (auth, uploads, deletes, exports, share links, role changes, comments, page management). See `docs/audit-logging.md`. | Audit entries immutable; filters work; keyset pagination for large logs; sensitive data redacted. | Audit log filter by action/entity and cursor pagination. |
 | 8.3 Rate limiting | Auth, upload, comments, share password, export endpoints rate-limited. | Exceed limits returns safe error; privileged users not globally exempt. | API tests plus UI error checks. |
 | 8.4 Security hardening | CSP, iframe sandbox, token hashing, signed URLs, sanitize rendered comments. | XSS fixtures blocked; guest link scope enforced; unsafe uploads rejected. | Security fixture Playwright checks script non-execution. |
 | 8.5 Observability | Structured logs, database-backed metrics, error reporting hooks, health/readiness endpoints. | Health endpoints fail when dependencies unavailable; logs include trace ids. | Health endpoint checks in Docker QA. |

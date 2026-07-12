@@ -18,8 +18,14 @@ export async function findValidShareLink(token: string) {
     where: { tokenHash: hashToken(token) },
     include: {
       concept: {
+        select: { id: true, title: true, workspaceId: true },
+      },
+      version: {
         include: {
-          pages: { orderBy: [{ sortOrder: "asc" }, { path: "asc" }] },
+          pages: {
+            where: { isReviewEnabled: true },
+            orderBy: [{ sortOrder: "asc" }, { path: "asc" }],
+          },
         },
       },
     },

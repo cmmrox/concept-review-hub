@@ -4,6 +4,7 @@ import { ExportStatus, WorkspaceRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { recordAuditEvent } from "@/features/audit/log";
 import { requireWorkspaceRole } from "@/features/auth/session";
 import { buildConceptExport, exportSchemaVersion, type ExportOptions } from "@/features/export/builder";
 import { prisma } from "@/lib/prisma";
@@ -89,15 +90,13 @@ export async function generateExportAction(formData: FormData) {
           },
         },
       }),
-      prisma.auditEvent.create({
-        data: {
-          workspaceId: session.workspace!.id,
-          actorId: session.user.id,
-          action: "export.completed",
-          entityType: "ExportRecord",
-          entityId: exportRecord.id,
-          metadata: { conceptId: parsed.conceptId, options },
-        },
+      recordAuditEvent(prisma, {
+        workspaceId: session.workspace!.id,
+        actorId: session.user.id,
+        action: "export.completed",
+        entityType: "ExportRecord",
+        entityId: exportRecord.id,
+        metadata: { conceptId: parsed.conceptId, options },
       }),
     ]);
   } catch (error) {

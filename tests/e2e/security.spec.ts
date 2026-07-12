@@ -101,7 +101,7 @@ async function createReadyConcept(workspaceId: string, userId: string) {
         isEntry: true,
       },
     });
-    return concept;
+    return { ...concept, versionId: version.id };
   });
 }
 
@@ -215,6 +215,7 @@ test.describe("Stage 8 rate limiting", () => {
     await prisma.shareLink.create({
       data: {
         conceptId: concept.id,
+        versionId: concept.versionId,
         createdById: user.id,
         tokenHash: sha256(rawToken),
         permission: SharePermission.COMMENT,

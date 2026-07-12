@@ -1,4 +1,5 @@
 import { WorkspaceRole } from "@prisma/client";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -10,18 +11,22 @@ import {
   updateWorkspaceLimitsAction,
 } from "@/features/workspace/actions";
 import { getDependencyStatuses } from "@/features/workspace/dependency-status";
+import { auditLogPageSize, decodeAuditCursor, listAuditEvents } from "@/features/audit/queries";
 import { prisma } from "@/lib/prisma";
 
+// Values must match the entityType strings written by recordAuditEvent call sites.
 const auditEntityOptions = [
   "ALL",
   "workspace",
   "workspace_member",
   "workspace_invitation",
+  "user",
   "concept",
   "ConceptVersion",
-  "comment",
-  "share_link",
-  "export",
+  "Comment",
+  "ShareLink",
+  "ExportRecord",
+  "Notification",
 ];
 
 function bytesToNumber(value: bigint | number | null | undefined) {
@@ -80,7 +85,13 @@ function metadataPreview(value: unknown) {
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ action?: string; entity?: string; q?: string; error?: string }>;
+  searchParams: Promise<{
+    action?: string;
+    entity?: string;
+    q?: string;
+    error?: string;
+    cursor?: string;
+  }>;
 }) {
   const session = await requireWorkspaceRole(["OWNER", "ADMIN"]);
   const workspaceId = session.workspace!.id;
@@ -92,12 +103,17 @@ export default async function SettingsPage({
       : undefined;
   const actionQuery = filters.action?.trim();
   const freeTextQuery = filters.q?.trim();
+  const auditCursor = decodeAuditCursor(filters.cursor);
+  const auditFilterParams = new URLSearchParams();
+  if (actionQuery) auditFilterParams.set("action", actionQuery);
+  if (selectedEntity) auditFilterParams.set("entity", selectedEntity);
+  if (freeTextQuery) auditFilterParams.set("q", freeTextQuery);
 
   const [
     workspace,
     members,
     invitations,
-    auditEvents,
+    auditPage,
     conceptStats,
     fileStats,
     attachmentStats,
@@ -124,25 +140,14 @@ export default async function SettingsPage({
       orderBy: { createdAt: "desc" },
       take: 10,
     }),
-    prisma.auditEvent.findMany({
-      where: {
-        workspaceId,
-        ...(selectedEntity ? { entityType: selectedEntity } : {}),
-        ...(actionQuery ? { action: { contains: actionQuery, mode: "insensitive" } } : {}),
-        ...(freeTextQuery
-          ? {
-              OR: [
-                { action: { contains: freeTextQuery, mode: "insensitive" } },
-                { entityType: { contains: freeTextQuery, mode: "insensitive" } },
-                { actor: { is: { email: { contains: freeTextQuery, mode: "insensitive" } } } },
-                { actor: { is: { name: { contains: freeTextQuery, mode: "insensitive" } } } },
-              ],
-            }
-          : {}),
+    listAuditEvents({
+      workspaceId,
+      filters: {
+        entityType: selectedEntity,
+        actionContains: actionQuery,
+        search: freeTextQuery,
       },
-      include: { actor: { select: { name: true, email: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 50,
+      cursor: auditCursor,
     }),
     prisma.concept.aggregate({
       where: { workspaceId },
@@ -401,10 +406,10 @@ export default async function SettingsPage({
           </form>
         </div>
         <div className="divide-y divide-border">
-          {auditEvents.length === 0 ? (
+          {auditPage.events.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">No audit events match the current filters.</p>
           ) : (
-            auditEvents.map((event) => (
+            auditPage.events.map((event) => (
               <article
                 className="grid gap-3 p-4 lg:grid-cols-[220px_1fr_260px]"
                 data-testid="audit-event-row"
@@ -430,6 +435,36 @@ export default async function SettingsPage({
             ))
           )}
         </div>
+        {auditCursor || auditPage.nextCursor ? (
+          <nav
+            aria-label="Audit log pages"
+            className="flex items-center justify-between border-t border-border p-4"
+          >
+            {auditCursor ? (
+              <Button asChild size="sm" variant="secondary">
+                <Link href={`/settings?${auditFilterParams.toString()}`}>← Newest events</Link>
+              </Button>
+            ) : (
+              <span className="text-sm text-muted-foreground">Newest events</span>
+            )}
+            <p className="text-sm text-muted-foreground">{auditLogPageSize} events per page</p>
+            {auditPage.nextCursor ? (
+              <Button asChild size="sm" variant="secondary">
+                <Link
+                  data-testid="audit-older-link"
+                  href={`/settings?${new URLSearchParams([
+                    ...auditFilterParams,
+                    ["cursor", auditPage.nextCursor],
+                  ]).toString()}`}
+                >
+                  Older events →
+                </Link>
+              </Button>
+            ) : (
+              <span className="text-sm text-muted-foreground">End of history</span>
+            )}
+          </nav>
+        ) : null}
       </section>
     </div>
   );

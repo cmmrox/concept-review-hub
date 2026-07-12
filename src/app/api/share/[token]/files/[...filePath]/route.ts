@@ -4,7 +4,7 @@ import { findValidShareLink, isShareUnlocked } from "@/features/sharing/access";
 import { prisma } from "@/lib/prisma";
 import { transformPrototypeResponseBody } from "@/server/prototypes/response-transform";
 import { prototypeContentSecurityPolicy } from "@/server/security/prototype-csp";
-import { getObjectBuffer } from "@/server/storage/objects";
+import { getObjectBufferIfExists } from "@/server/storage/objects";
 
 const contentTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -59,6 +59,7 @@ export async function GET(
   const file = await prisma.conceptFile.findFirst({
     where: {
       conceptId: shareLink.conceptId,
+      versionId: shareLink.versionId,
       path,
     },
     select: { storageKey: true, mimeType: true, sizeBytes: true },
@@ -68,7 +69,27 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const body = transformPrototypeResponseBody(path, await getObjectBuffer(file.storageKey));
+  if (/\.html?$/i.test(path)) {
+    const page = await prisma.conceptPage.findFirst({
+      where: {
+        conceptId: shareLink.conceptId,
+        versionId: shareLink.versionId,
+        path,
+        isReviewEnabled: true,
+      },
+      select: { id: true },
+    });
+    if (!page) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+  }
+
+  const stored = await getObjectBufferIfExists(file.storageKey);
+  if (!stored) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
+  const body = transformPrototypeResponseBody(path, stored);
   return new NextResponse(new Uint8Array(body), {
     headers: {
       "Cache-Control": "private, max-age=60",

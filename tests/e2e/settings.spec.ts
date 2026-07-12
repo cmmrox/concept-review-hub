@@ -116,6 +116,41 @@ test.describe("Stage 8 workspace administration", () => {
     await expect(auditRow.getByText(reviewerEmail)).toBeVisible();
   });
 
+  test("audit log paginates with a stable cursor", async ({ page, context, baseURL }) => {
+    const { owner, token, workspace } = await createWorkspaceWithMembers();
+    const base = Date.now();
+    await prisma.auditEvent.createMany({
+      data: Array.from({ length: 60 }, (_, index) => ({
+        workspaceId: workspace.id,
+        actorId: owner.id,
+        action: "qa.pagination_event",
+        entityType: "concept",
+        entityId: `qa-${index}`,
+        createdAt: new Date(base - index * 1000),
+      })),
+    });
+    await context.addCookies([
+      {
+        name: "crh_session",
+        value: token,
+        domain: new URL(baseURL ?? "http://localhost:3000").hostname,
+        path: "/",
+        httpOnly: true,
+        sameSite: "Lax",
+      },
+    ]);
+
+    await page.goto("/settings?action=qa.pagination_event");
+    await expect(page.getByTestId("audit-event-row")).toHaveCount(50);
+    await expect(page.getByText("qa-0", { exact: false }).first()).toBeVisible();
+
+    await page.getByTestId("audit-older-link").click();
+    await expect(page).toHaveURL(/cursor=/);
+    await expect(page.getByTestId("audit-event-row")).toHaveCount(10);
+    await expect(page.getByText("End of history")).toBeVisible();
+    await expect(page.getByRole("link", { name: "← Newest events" })).toBeVisible();
+  });
+
   test("last owner is protected and upload limit is enforced", async ({ page, context, baseURL }) => {
     const { ownerEmail, token, workspace } = await createWorkspaceWithMembers();
     await prisma.workspaceMember.deleteMany({

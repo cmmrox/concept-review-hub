@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 
-export const exportSchemaVersion = "1.0";
+export const exportSchemaVersion = "1.1";
 
 export type ExportOptions = {
   includeAttachments: boolean;
@@ -17,6 +17,7 @@ type ConceptForExport = Prisma.ConceptGetPayload<{
   include: {
     files: true;
     pages: true;
+    versions: true;
     links: true;
     comments: {
       include: {
@@ -82,10 +83,24 @@ function conceptToExport(concept: ConceptForExport, options: ExportOptions) {
       title: page.title,
       displayName: page.displayName,
       summary: page.summary,
+      versionId: page.versionId,
       sortOrder: page.sortOrder,
+      isReviewEnabled: page.isReviewEnabled,
+      isGeneratedReviewIndex: page.isGeneratedReviewIndex,
       isEntry: page.isEntry,
       htmlSizeBytes: bigintValue(page.htmlSizeBytes),
       screenshotKey: page.screenshotKey,
+    })),
+    reviewConfigurations: concept.versions.map((version) => ({
+      versionId: version.id,
+      versionNumber: version.versionNumber,
+      label: version.label,
+      isCurrent: version.isCurrent,
+      pageConfigRevision: version.pageConfigRevision,
+      enabledPageIds: concept.pages
+        .filter((page) => page.versionId === version.id && page.isReviewEnabled)
+        .sort((left, right) => left.sortOrder - right.sortOrder || left.path.localeCompare(right.path))
+        .map((page) => page.id),
     })),
     links: options.includeLinks
       ? concept.links.map((link) => ({
@@ -144,6 +159,7 @@ function conceptToExport(concept: ConceptForExport, options: ExportOptions) {
     shareLinks: options.includeShareLinks
       ? concept.shareLinks.map((shareLink) => ({
           id: shareLink.id,
+          versionId: shareLink.versionId,
           permission: shareLink.permission,
           expiresAt: dateValue(shareLink.expiresAt),
           revokedAt: dateValue(shareLink.revokedAt),
@@ -189,6 +205,7 @@ export async function buildConceptExport({
     include: {
       files: { orderBy: { path: "asc" } },
       pages: { orderBy: [{ sortOrder: "asc" }, { path: "asc" }] },
+      versions: { orderBy: { versionNumber: "desc" } },
       links: { orderBy: { href: "asc" } },
       comments: {
         include: {

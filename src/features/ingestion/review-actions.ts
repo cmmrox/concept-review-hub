@@ -3,6 +3,7 @@
 import { ConceptStatus, IngestionStatus, WorkspaceRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 
+import { recordAuditEvent } from "@/features/audit/log";
 import { requireWorkspaceRole } from "@/features/auth/session";
 import { processConceptIngestion } from "@/features/ingestion/processor";
 import { prisma } from "@/lib/prisma";
@@ -57,15 +58,13 @@ export async function approveReviewIndexAction(formData: FormData) {
         },
       });
     }
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: concept.workspaceId,
-        actorId: session.user.id,
-        action: "concept.review_index_approved",
-        entityType: "concept",
-        entityId: concept.id,
-        metadata: { entryPage: concept.entryPage ?? "review-index.html" },
-      },
+    await recordAuditEvent(tx, {
+      workspaceId: concept.workspaceId,
+      actorId: session.user.id,
+      action: "concept.review_index_approved",
+      entityType: "concept",
+      entityId: concept.id,
+      metadata: { entryPage: concept.entryPage ?? "review-index.html" },
     });
   });
 

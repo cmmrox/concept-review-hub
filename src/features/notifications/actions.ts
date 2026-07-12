@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { tryRecordAuditEvent } from "@/features/audit/log";
 import { requireSession } from "@/features/auth/session";
 import { prisma } from "@/lib/prisma";
 
@@ -17,14 +18,24 @@ export async function markNotificationReadAction(formData: FormData) {
     notificationId: formData.get("notificationId"),
   });
 
-  await prisma.notification.updateMany({
+  const updated = await prisma.notification.updateMany({
     where: {
       id: parsed.notificationId,
       userId: session.user.id,
       workspaceId: session.workspace!.id,
+      readAt: null,
     },
     data: { readAt: new Date() },
   });
+  if (updated.count > 0) {
+    await tryRecordAuditEvent({
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "notification.marked_read",
+      entityType: "Notification",
+      entityId: parsed.notificationId,
+    });
+  }
 
   revalidatePath("/feedback");
   redirect("/feedback");

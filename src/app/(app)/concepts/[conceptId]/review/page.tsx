@@ -6,6 +6,7 @@ import { ActivityRefresh } from "@/components/app-shell/activity-refresh";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireSession } from "@/features/auth/session";
+import { listEnabledReviewPages, selectEffectiveReviewPage } from "@/features/concepts/page-review-policy";
 import { createReplyAction, updateCommentStatusAction } from "@/features/review/actions";
 import { ReviewPinForm } from "@/features/review/review-pin-form";
 import { resolvePageDisplayName } from "@/lib/friendly-page-name";
@@ -46,16 +47,11 @@ export default async function ReviewPage({
     concept.versions[0];
 
   const pages = selectedVersion
-    ? await prisma.conceptPage.findMany({
-        where: { conceptId: concept.id, versionId: selectedVersion.id },
-        orderBy: [{ sortOrder: "asc" }, { path: "asc" }],
-      })
+    ? await listEnabledReviewPages(concept.id, selectedVersion.id)
     : [];
 
-  const selectedPage =
-    pages.find((page) => page.id === pageId) ??
-    pages.find((page) => page.path === selectedVersion?.entryPage) ??
-    pages[0];
+  const selectedPage = selectEffectiveReviewPage(pages, pageId, selectedVersion?.entryPage);
+  const requestedPageUnavailable = Boolean(pageId && selectedPage && selectedPage.id !== pageId);
 
   if (!selectedPage) {
     return (
@@ -85,7 +81,7 @@ export default async function ReviewPage({
     orderBy: { createdAt: "asc" },
   });
 
-  const iframeSrc = `/api/concepts/${concept.id}/files/${selectedPage.path}?versionId=${selectedVersion?.id ?? ""}`;
+  const iframeSrc = `/api/concepts/${concept.id}/versions/${selectedVersion?.id}/files/${selectedPage.path}`;
   const canExport = session.membership?.role === "OWNER" || session.membership?.role === "ADMIN";
   const canManageStatuses = canExport;
   const openComments = comments.filter((comment) => comment.status !== "RESOLVED").length;
@@ -152,7 +148,7 @@ export default async function ReviewPage({
         </div>
       </header>
 
-      <nav className="flex gap-2 overflow-x-auto rounded border border-border bg-background p-2 shadow-panel">
+      <nav aria-label="Concept versions" className="flex gap-2 overflow-x-auto rounded border border-border bg-background p-2 shadow-panel">
         {concept.versions.map((version) => (
           <Button
             asChild
@@ -168,7 +164,13 @@ export default async function ReviewPage({
         ))}
       </nav>
 
-      <nav className="flex gap-2 overflow-x-auto rounded border border-border bg-background p-2 shadow-panel">
+      {requestedPageUnavailable ? (
+        <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
+          That page is not enabled for review. The first available page is shown instead.
+        </p>
+      ) : null}
+
+      <nav aria-label="Review pages" className="flex gap-2 overflow-x-auto rounded border border-border bg-background p-2 shadow-panel">
         {pages.map((page) => (
           <Button
             asChild

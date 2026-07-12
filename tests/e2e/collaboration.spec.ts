@@ -109,8 +109,7 @@ async function uploadReadyConcept(page: Page, conceptName: string, heading = "Co
   await page.getByRole("button", { name: "Start ingestion" }).click();
   await expect(page).toHaveURL(/\/concepts\/concept_/);
   await page.getByRole("link", { name: "Ingestion review" }).click();
-  await page.getByRole("button", { name: "Run scan again" }).click();
-  await expect(page.getByText("Ready")).toBeVisible();
+  await expect(page.getByText("Run: COMPLETED", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Open review" }).click();
 }
 
@@ -162,11 +161,10 @@ test.describe("Stage 7 collaboration, notifications, and versioning", () => {
     await page.locator('input[name="zipFile"]').setInputFiles(v2ZipPath);
     await page.getByRole("button", { name: "Upload new version", exact: true }).click();
     await expect(page).toHaveURL(/\/ingestion/);
-    await page.getByRole("button", { name: "Run scan again" }).click();
-    await expect(page.getByText("Ready")).toBeVisible();
+    await expect(page.getByText("Run: COMPLETED", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Concept detail" }).click();
     await expect(page.getByText("Version 2").first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Current" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Current", exact: true })).toBeVisible();
 
     await page.goto("/feedback?version=DRIFTED");
     await expect(page.getByText("Target drift")).toBeVisible();

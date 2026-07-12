@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 type ButtonProps = ComponentPropsWithoutRef<"button"> & {
   asChild?: false;
   size?: "sm" | "md";
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
 };
 
 type ButtonLinkProps = {
@@ -19,13 +19,14 @@ type ButtonLinkProps = {
   children: ReactNode;
   className?: string;
   size?: "sm" | "md";
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
 };
 
 const variants = {
   primary: "bg-primary text-primary-foreground hover:bg-primary/90",
   secondary: "border border-border bg-background text-foreground hover:bg-muted",
   ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
+  danger: "bg-red-700 text-white hover:bg-red-800",
 };
 
 const sizes = {

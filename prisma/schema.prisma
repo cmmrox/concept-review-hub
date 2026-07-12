@@ -173,26 +173,29 @@ model Concept {
 }
 
 model ConceptVersion {
-  id             String        @id @default(cuid())
-  conceptId      String
-  versionNumber  Int
-  label          String?
-  originalZipKey String
-  storagePrefix  String
-  status         ConceptStatus @default(PROCESSING)
-  entryPage      String?
-  pageCount      Int           @default(0)
-  aiSummary      String?
-  indexTheme     Json?
-  isCurrent      Boolean       @default(false)
-  createdById    String?
-  createdAt      DateTime      @default(now())
-  concept        Concept       @relation(fields: [conceptId], references: [id], onDelete: Cascade)
-  createdBy      User?         @relation("ConceptVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  files          ConceptFile[]
-  pages          ConceptPage[]
-  links          ConceptLink[]
-  comments       Comment[]
+  id                 String        @id @default(cuid())
+  conceptId          String
+  versionNumber      Int
+  label              String?
+  originalZipKey     String
+  storagePrefix      String
+  status             ConceptStatus @default(PROCESSING)
+  entryPage          String?
+  pageCount          Int           @default(0)
+  aiSummary          String?
+  indexTheme         Json?
+  isCurrent          Boolean       @default(false)
+  pageConfigRevision Int           @default(0)
+  createdById        String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  concept            Concept       @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  createdBy          User?         @relation("ConceptVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  files              ConceptFile[]
+  pages              ConceptPage[]
+  links              ConceptLink[]
+  comments           Comment[]
+  shareLinks         ShareLink[]
 
   @@unique([conceptId, versionNumber])
   @@index([conceptId, isCurrent])
@@ -217,24 +220,26 @@ model ConceptFile {
 }
 
 model ConceptPage {
-  id            String          @id @default(cuid())
-  conceptId     String
-  versionId     String?
-  path          String
-  title         String?
-  displayName   String?
-  summary       String?
-  sortOrder     Int             @default(0)
-  screenshotKey String?
-  isEntry       Boolean         @default(false)
-  htmlSizeBytes BigInt?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  concept       Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
-  version       ConceptVersion? @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  outgoingLinks ConceptLink[]   @relation("ConceptLinkFrom")
-  incomingLinks ConceptLink[]   @relation("ConceptLinkTo")
-  comments      Comment[]
+  id                     String          @id @default(cuid())
+  conceptId              String
+  versionId              String?
+  path                   String
+  title                  String?
+  displayName            String?
+  summary                String?
+  sortOrder              Int             @default(0)
+  isReviewEnabled        Boolean         @default(true)
+  isGeneratedReviewIndex Boolean         @default(false)
+  screenshotKey          String?
+  isEntry                Boolean         @default(false)
+  htmlSizeBytes          BigInt?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  concept                Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  version                ConceptVersion? @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  outgoingLinks          ConceptLink[]   @relation("ConceptLinkFrom")
+  incomingLinks          ConceptLink[]   @relation("ConceptLinkTo")
+  comments               Comment[]
 
   @@unique([conceptId, versionId, path])
   @@index([conceptId, isEntry])
@@ -329,6 +334,7 @@ model CommentAttachment {
 model ShareLink {
   id                   String          @id @default(cuid())
   conceptId            String
+  versionId            String
   createdById          String?
   tokenHash            String          @unique
   permission           SharePermission @default(VIEW_ONLY)
@@ -339,9 +345,11 @@ model ShareLink {
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
   concept              Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  version              ConceptVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
   createdBy            User?           @relation("ShareLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([conceptId, revokedAt])
+  @@index([versionId, revokedAt])
 }
 
 model AiIngestionRun {
@@ -373,7 +381,7 @@ model ExportRecord {
   conceptId     String?
   createdById   String?
   status        ExportStatus @default(QUEUED)
-  schemaVersion String       @default("1.0")
+  schemaVersion String       @default("1.1")
   storageKey    String?
   summary       Json?
   createdAt     DateTime     @default(now())
@@ -399,6 +407,7 @@ model AuditEvent {
   actor       User?      @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
+  @@index([workspaceId, entityType, createdAt])
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
 }

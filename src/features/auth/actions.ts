@@ -7,7 +7,14 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
-import { createRawToken, createSession, clearSession, hashToken } from "@/features/auth/session";
+import { recordAuditEvent, tryRecordAuditEvent } from "@/features/audit/log";
+import {
+  createRawToken,
+  createSession,
+  clearSession,
+  getCurrentSession,
+  hashToken,
+} from "@/features/auth/session";
 import { checkRateLimit, rateLimitMessage } from "@/server/security/rate-limit";
 
 const registerSchema = z.object({
@@ -94,15 +101,21 @@ export async function registerAction(formData: FormData) {
         joinedAt: new Date(),
       },
     });
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: workspace.id,
-        actorId: createdUser.id,
-        action: "workspace.created",
-        entityType: "workspace",
-        entityId: workspace.id,
-        metadata: { source: "registration" },
-      },
+    await recordAuditEvent(tx, {
+      workspaceId: workspace.id,
+      actorId: createdUser.id,
+      action: "workspace.created",
+      entityType: "workspace",
+      entityId: workspace.id,
+      metadata: { source: "registration" },
+    });
+    await recordAuditEvent(tx, {
+      workspaceId: workspace.id,
+      actorId: createdUser.id,
+      action: "user.registered",
+      entityType: "user",
+      entityId: createdUser.id,
+      metadata: { email },
     });
     return createdUser;
   });
@@ -131,22 +144,55 @@ export async function loginAction(formData: FormData) {
     authErrorRedirect("/login", rateLimitMessage(loginLimit));
   }
 
-  const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
+  const user = await prisma.user.findUnique({
+    where: { email: parsed.data.email },
+    include: {
+      memberships: { orderBy: { createdAt: "asc" }, take: 1, select: { workspaceId: true } },
+    },
+  });
   if (!user) {
     authErrorRedirect("/login", "Email or password is incorrect.");
   }
+  const workspaceId = user.memberships[0]?.workspaceId ?? null;
 
   const validPassword = await verify(user.passwordHash, parsed.data.password);
   if (!validPassword) {
+    await tryRecordAuditEvent({
+      workspaceId,
+      actorId: user.id,
+      action: "user.login_failed",
+      entityType: "user",
+      entityId: user.id,
+      metadata: { email: parsed.data.email, reason: "invalid-password" },
+    });
     authErrorRedirect("/login", "Email or password is incorrect.");
   }
 
   await createSession(user.id);
+  await tryRecordAuditEvent({
+    workspaceId,
+    actorId: user.id,
+    action: "user.logged_in",
+    entityType: "user",
+    entityId: user.id,
+    metadata: { email: parsed.data.email },
+  });
   redirect("/concepts");
 }
 
 export async function logoutAction() {
+  const session = await getCurrentSession();
   await clearSession();
+  if (session) {
+    await tryRecordAuditEvent({
+      workspaceId: session.workspace?.id ?? null,
+      actorId: session.user.id,
+      action: "user.logged_out",
+      entityType: "user",
+      entityId: session.user.id,
+      metadata: { email: session.user.email },
+    });
+  }
   redirect("/login");
 }
 
@@ -181,15 +227,13 @@ export async function createInvitationAction(formData: FormData) {
         expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
       },
     });
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "workspace.invitation_created",
-        entityType: "workspace_invitation",
-        entityId: invitation.id,
-        metadata: { email: parsed.data.email, role: parsed.data.role },
-      },
+    await recordAuditEvent(tx, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "workspace.invitation_created",
+      entityType: "workspace_invitation",
+      entityId: invitation.id,
+      metadata: { email: parsed.data.email, role: parsed.data.role },
     });
   });
 

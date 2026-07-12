@@ -4,7 +4,7 @@ import { requireSession } from "@/features/auth/session";
 import { prisma } from "@/lib/prisma";
 import { transformPrototypeResponseBody } from "@/server/prototypes/response-transform";
 import { prototypeContentSecurityPolicy } from "@/server/security/prototype-csp";
-import { getObjectBuffer } from "@/server/storage/objects";
+import { getObjectBufferIfExists } from "@/server/storage/objects";
 
 const contentTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -48,6 +48,7 @@ export async function GET(
   const [{ conceptId, filePath }, session] = await Promise.all([params, requireSession()]);
   const path = normalizePrototypePath(filePath);
   const versionId = new URL(request.url).searchParams.get("versionId");
+  const preview = new URL(request.url).searchParams.get("preview") === "1";
 
   if (!path || !session.workspace) {
     return new NextResponse("Not found", { status: 404 });
@@ -67,7 +68,29 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const body = transformPrototypeResponseBody(path, await getObjectBuffer(file.storageKey));
+  if (/\.html?$/i.test(path)) {
+    const page = await prisma.conceptPage.findFirst({
+      where: {
+        conceptId,
+        path,
+        ...(versionId ? { versionId } : { version: { isCurrent: true } }),
+      },
+      select: { isReviewEnabled: true },
+    });
+    const canPreviewDisabled =
+      preview &&
+      (session.membership?.role === "OWNER" || session.membership?.role === "ADMIN");
+    if (!page || (!page.isReviewEnabled && !canPreviewDisabled)) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+  }
+
+  const stored = await getObjectBufferIfExists(file.storageKey);
+  if (!stored) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
+  const body = transformPrototypeResponseBody(path, stored);
   return new NextResponse(new Uint8Array(body), {
     headers: {
       "Cache-Control": "private, max-age=60",

@@ -4,6 +4,7 @@ import { ConceptStatus } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { nanoid } from "nanoid";
 
+import { recordAuditEvent } from "@/features/audit/log";
 import { requireWorkspaceRole } from "@/features/auth/session";
 import { processConceptIngestion } from "@/features/ingestion/processor";
 import { assertZipFile, uploadConceptSchema } from "@/features/ingestion/upload-policy";
@@ -124,18 +125,16 @@ export async function uploadConceptAction(formData: FormData) {
         },
       },
     });
-    await tx.auditEvent.create({
-      data: {
-        workspaceId,
-        actorId: session.user.id,
-        action: "concept.uploaded",
-        entityType: "concept",
-        entityId: createdConcept.id,
-        metadata: {
-          filename: file.name,
-          sizeBytes: file.size,
-          originalZipKey,
-        },
+    await recordAuditEvent(tx, {
+      workspaceId,
+      actorId: session.user.id,
+      action: "concept.uploaded",
+      entityType: "concept",
+      entityId: createdConcept.id,
+      metadata: {
+        filename: file.name,
+        sizeBytes: file.size,
+        originalZipKey,
       },
     });
     return createdConcept;

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { recordAuditEvent } from "@/features/audit/log";
 import { requireSession } from "@/features/auth/session";
 import { createMentionNotifications } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
@@ -107,7 +108,7 @@ export async function createCommentAction(formData: FormData) {
   }
 
   const page = await prisma.conceptPage.findFirst({
-    where: { id: input.pageId, conceptId: input.conceptId },
+    where: { id: input.pageId, conceptId: input.conceptId, isReviewEnabled: true },
     select: { id: true, versionId: true },
   });
   if (!page) {
@@ -140,15 +141,13 @@ export async function createCommentAction(formData: FormData) {
       },
     });
 
-    await tx.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "comment.created",
-        entityType: "Comment",
-        entityId: createdComment.id,
-        metadata: { conceptId: input.conceptId, pageId: input.pageId },
-      },
+    await recordAuditEvent(tx, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "comment.created",
+      entityType: "Comment",
+      entityId: createdComment.id,
+      metadata: { conceptId: input.conceptId, pageId: input.pageId },
     });
 
     return createdComment;
@@ -218,15 +217,13 @@ export async function createReplyAction(formData: FormData) {
       where: { id: input.conceptId },
       data: { lastActivityAt: new Date() },
     }),
-    prisma.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "comment.reply_created",
-        entityType: "Comment",
-        entityId: input.commentId,
-        metadata: { conceptId: input.conceptId },
-      },
+    recordAuditEvent(prisma, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "comment.reply_created",
+      entityType: "Comment",
+      entityId: input.commentId,
+      metadata: { conceptId: input.conceptId },
     }),
   ]);
 
@@ -283,15 +280,13 @@ export async function updateCommentStatusAction(formData: FormData) {
       where: { id: input.conceptId },
       data: { lastActivityAt: new Date() },
     }),
-    prisma.auditEvent.create({
-      data: {
-        workspaceId: session.workspace!.id,
-        actorId: session.user.id,
-        action: "comment.status_updated",
-        entityType: "Comment",
-        entityId: input.commentId,
-        metadata: { from: comment.status, to: input.status, conceptId: input.conceptId },
-      },
+    recordAuditEvent(prisma, {
+      workspaceId: session.workspace!.id,
+      actorId: session.user.id,
+      action: "comment.status_updated",
+      entityType: "Comment",
+      entityId: input.commentId,
+      metadata: { from: comment.status, to: input.status, conceptId: input.conceptId },
     }),
   ]);
 

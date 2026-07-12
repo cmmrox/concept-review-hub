@@ -22,7 +22,7 @@ function createZipFixture() {
 }
 
 test.describe("Stage 2 concept upload intake", () => {
-  test("owner uploads a ZIP and sees a processing concept", async ({ page }) => {
+  test("owner uploads a ZIP and sees a ready concept", async ({ page }) => {
     const email = uniqueEmail("upload-owner");
     const password = "StrongPass123!";
     const workspaceName = `Upload Workspace ${Date.now()}`;
@@ -45,12 +45,12 @@ test.describe("Stage 2 concept upload intake", () => {
 
     await expect(page).toHaveURL(/\/concepts\/concept_/);
     await expect(page.getByRole("heading", { name: conceptName })).toBeVisible();
-    await expect(page.getByText("Processing", { exact: true })).toBeVisible();
-    await expect(page.getByText("Latest ingestion status: QUEUED")).toBeVisible();
+    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(page.getByText("Latest ingestion status: COMPLETED")).toBeVisible();
 
     await page.goto("/concepts");
     await expect(page.getByText(conceptName)).toBeVisible();
-    await page.getByRole("link", { name: "Processing", exact: true }).click();
+    await page.getByRole("link", { name: "Ready", exact: true }).click();
     await expect(page.getByText(conceptName)).toBeVisible();
   });
 

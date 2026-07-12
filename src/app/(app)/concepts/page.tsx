@@ -17,7 +17,7 @@ const filters = [
 export default async function ConceptsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; error?: string; deleted?: string }>;
 }) {
   const session = await requireSession();
   const canUpload = session.membership?.role === "OWNER" || session.membership?.role === "ADMIN";
@@ -46,6 +46,11 @@ export default async function ConceptsPage({
       </header>
       <section className="rounded border border-border bg-background shadow-panel">
         <div className="border-b border-border p-4">
+          {params.deleted ? (
+            <p className="mb-3 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              {params.deleted} and all of its data were permanently deleted.
+            </p>
+          ) : null}
           {params.error === "forbidden" ? (
             <p className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
               You do not have permission to access that workspace area.
