@@ -1,9 +1,20 @@
 "use client";
 
-import { FileText, Monitor, Paperclip, Pin, Plus, Smartphone, Tablet } from "lucide-react";
-import { useRef, useState } from "react";
+import {
+  Expand,
+  FileText,
+  Minimize2,
+  Monitor,
+  Paperclip,
+  Pin,
+  Plus,
+  Smartphone,
+  Tablet,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { usePrototypeZoom, ZoomControls, ZOOM_STEP } from "@/components/prototype/zoom";
 import { createCommentAction } from "@/features/review/actions";
 import { cn } from "@/lib/cn";
 
@@ -36,10 +47,71 @@ export function ReviewPinForm({
   pins,
 }: ReviewPinFormProps) {
   const frameRef = useRef<HTMLDivElement>(null);
+  const fullscreenRef = useRef<HTMLElement>(null);
   const [draftPin, setDraftPin] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [pageNote, setPageNote] = useState(false);
   const [commentMode, setCommentMode] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [viewport, setViewport] = useState(viewports[0]);
+  const {
+    applyZoom,
+    changeZoom,
+    fitConceptToViewer,
+    handleIframeLoad,
+    iframeRef,
+    refitIfFit,
+    zoom,
+    zoomMode,
+  } = usePrototypeZoom();
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        setIsFullscreen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsFullscreen(false);
+      }
+    };
+
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = isFullscreen ? "hidden" : "";
+    const animationFrame = requestAnimationFrame(() => {
+      refitIfFit();
+    });
+
+    return () => {
+      cancelAnimationFrame(animationFrame);
+      document.body.style.overflow = "";
+    };
+  }, [isFullscreen, refitIfFit]);
+
+  async function enterFullscreen() {
+    setIsFullscreen(true);
+    try {
+      await fullscreenRef.current?.requestFullscreen();
+    } catch {
+      // Browser fullscreen can be unavailable in tests or embedded contexts.
+      // The CSS fullscreen overlay still provides the intended viewing mode.
+    }
+  }
+
+  async function exitFullscreen() {
+    setIsFullscreen(false);
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => undefined);
+    }
+  }
 
   function placePin(event: React.MouseEvent<HTMLDivElement>) {
     if (!commentMode || !frameRef.current) {
@@ -56,67 +128,154 @@ export function ReviewPinForm({
       width: Math.round(rect.width),
       height: Math.round(rect.height),
     });
+    // The comment form lives outside the canvas, so return to the normal
+    // layout as soon as a pin is dropped in fullscreen.
+    if (isFullscreen) {
+      void exitFullscreen();
+    }
   }
+
+  const viewportButtons = viewports.map((option) => {
+    const Icon = option.icon;
+    return (
+      <Button
+        aria-pressed={viewport.label === option.label}
+        key={option.label}
+        onClick={() => setViewport(option)}
+        size="sm"
+        type="button"
+        variant={viewport.label === option.label ? "primary" : "secondary"}
+      >
+        <Icon aria-hidden="true" className="h-4 w-4" />
+        <span className={cn(isFullscreen && "hidden lg:inline")}>{option.label}</span>
+      </Button>
+    );
+  });
+
+  const placePinButton = (
+    <Button
+      aria-pressed={commentMode}
+      onClick={() => {
+        setCommentMode((value) => !value);
+        setPageNote(false);
+      }}
+      size="sm"
+      type="button"
+      variant={commentMode ? "primary" : "secondary"}
+    >
+      <Pin aria-hidden="true" className="h-4 w-4" />
+      {commentMode ? "Placing pins" : "Place pin"}
+    </Button>
+  );
+
+  const zoomControls = (
+    <ZoomControls
+      isDark={isFullscreen}
+      mode={zoomMode}
+      onActualSize={() => applyZoom(1)}
+      onFit={fitConceptToViewer}
+      onZoomIn={() => changeZoom(ZOOM_STEP)}
+      onZoomOut={() => changeZoom(-ZOOM_STEP)}
+      zoom={zoom}
+    />
+  );
 
   return (
     <div className="grid min-h-[calc(100vh-14rem)] gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <section className="min-w-0 rounded border border-border bg-background shadow-panel">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
-          <div>
-            <p className="text-xs text-muted-foreground">Review canvas</p>
-            <h2 className="font-semibold">{pageTitle}</h2>
+      <section
+        className={cn(
+          "min-w-0",
+          isFullscreen
+            ? "fixed inset-0 z-50 flex flex-col bg-[#050b12] p-2 text-white sm:p-4"
+            : "rounded border border-border bg-background shadow-panel",
+        )}
+        data-fullscreen={isFullscreen}
+        data-testid="review-canvas-section"
+        ref={fullscreenRef}
+      >
+        {isFullscreen ? (
+          <div className="mb-2 flex flex-wrap items-center gap-2 rounded border border-white/10 bg-white/10 px-2 py-2 shadow-panel backdrop-blur sm:mb-3 sm:gap-3 sm:px-3">
+            <div className="hidden min-w-0 md:block">
+              <p className="truncate text-xs text-white/60">Review canvas</p>
+              <p className="truncate text-sm font-semibold">{pageTitle}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {viewportButtons}
+              {placePinButton}
+            </div>
+            {zoomControls}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <span className="hidden rounded bg-white/10 px-2 py-1 text-xs text-white/75 lg:inline">
+                Esc to exit
+              </span>
+              <button
+                aria-label="Exit fullscreen"
+                className="focus-ring inline-flex h-9 items-center gap-2 rounded border border-white/15 bg-white/10 px-2.5 text-sm font-medium text-white hover:bg-white/15 sm:px-3"
+                onClick={exitFullscreen}
+                type="button"
+              >
+                <Minimize2 aria-hidden="true" className="h-4 w-4" />
+                <span className="hidden sm:inline">Exit fullscreen</span>
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {viewports.map((option) => {
-              const Icon = option.icon;
-              return (
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Review canvas</p>
+                <h2 className="font-semibold">{pageTitle}</h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {viewportButtons}
                 <Button
-                  aria-pressed={viewport.label === option.label}
-                  key={option.label}
-                  onClick={() => setViewport(option)}
+                  aria-pressed={pageNote}
+                  onClick={() => {
+                    setPageNote((value) => !value);
+                    setDraftPin(null);
+                    setCommentMode(false);
+                  }}
                   size="sm"
                   type="button"
-                  variant={viewport.label === option.label ? "primary" : "secondary"}
+                  variant={pageNote ? "primary" : "secondary"}
                 >
-                  <Icon aria-hidden="true" className="h-4 w-4" />
-                  {option.label}
+                  <FileText aria-hidden="true" className="h-4 w-4" />
+                  Page note
                 </Button>
-              );
-            })}
-            <Button
-              aria-pressed={pageNote}
-              onClick={() => {
-                setPageNote((value) => !value);
-                setDraftPin(null);
-                setCommentMode(false);
-              }}
-              size="sm"
-              type="button"
-              variant={pageNote ? "primary" : "secondary"}
-            >
-              <FileText aria-hidden="true" className="h-4 w-4" />
-              Page note
-            </Button>
-            <Button
-              aria-pressed={commentMode}
-              onClick={() => {
-                setCommentMode((value) => !value);
-                setPageNote(false);
-              }}
-              size="sm"
-              type="button"
-              variant={commentMode ? "primary" : "secondary"}
-            >
-              <Pin aria-hidden="true" className="h-4 w-4" />
-              {commentMode ? "Placing pins" : "Place pin"}
-            </Button>
-          </div>
-        </div>
-        <div className="overflow-auto bg-muted p-3" data-testid="prototype-canvas">
+                {placePinButton}
+                <Button
+                  aria-label="Fullscreen"
+                  onClick={enterFullscreen}
+                  size="sm"
+                  type="button"
+                  variant="secondary"
+                >
+                  <Expand aria-hidden="true" className="h-4 w-4" />
+                  <span className="hidden sm:inline">Fullscreen</span>
+                </Button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
+              {zoomControls}
+              <p className="text-xs text-muted-foreground">
+                <span className="sm:hidden">Pinch with two fingers to zoom</span>
+                <span className="hidden sm:inline">Use Fit to see the whole page, or zoom in for details.</span>
+              </p>
+            </div>
+          </>
+        )}
+        <div
+          className={cn(
+            "overflow-auto",
+            isFullscreen ? "min-h-0 flex-1 rounded bg-black/40 p-2" : "bg-muted p-3",
+          )}
+          data-testid="prototype-canvas"
+        >
           <div
             className={cn(
-              "relative mx-auto h-[65dvh] max-w-full overflow-hidden bg-surface transition-[width] sm:h-[680px]",
-              viewport.label !== "Desktop" && "rounded border border-border shadow-panel",
+              "relative mx-auto max-w-full overflow-hidden bg-surface transition-[width]",
+              isFullscreen ? "h-full" : "h-[65dvh] sm:h-[680px]",
+              !isFullscreen && viewport.label !== "Desktop" && "rounded border border-border shadow-panel",
             )}
             data-testid="prototype-frame"
             data-viewport={viewport.label}
@@ -129,6 +288,8 @@ export function ReviewPinForm({
           >
             <iframe
               className={cn("h-full w-full border-0 bg-white", commentMode && "pointer-events-none")}
+              onLoad={handleIframeLoad}
+              ref={iframeRef}
               sandbox="allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
               src={iframeSrc}
               title={`Prototype preview: ${pageTitle}`}
@@ -182,6 +343,13 @@ export function ReviewPinForm({
             ) : null}
           </div>
         </div>
+        {isFullscreen ? (
+          <p className="mt-1.5 text-center text-xs text-white/60 sm:mt-2">
+            {pageTitle}
+            <span> · Pinch with two fingers to zoom</span>
+            {commentMode ? <span> · Click the page to drop a pin and return</span> : null}
+          </p>
+        ) : null}
       </section>
 
       <aside className="rounded border border-border bg-background shadow-panel">

@@ -111,6 +111,56 @@ test.describe("Stage 4 prototype review", () => {
     await expect(page.getByText("Whole page copy needs review.")).toBeVisible();
   });
 
+  test("zooms and fullscreens the review canvas with pin flow intact", async ({ page }) => {
+    const conceptName = `Zoomable Concept ${Date.now()}`;
+
+    await registerOwner(page, "zoom-owner");
+    await uploadReadyConcept(page, conceptName);
+
+    const frame = page.frameLocator('iframe[title^="Prototype preview"]');
+    await expect(frame.getByRole("heading", { name: "Prototype Home" })).toBeVisible();
+
+    const zoomLevel = page.getByLabel("Zoom level");
+    await expect(zoomLevel).toBeVisible();
+    await expect(page.getByRole("button", { name: "Fit concept to viewer" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await page.getByRole("button", { name: "Actual size (100%)" }).click();
+    await expect(zoomLevel).toHaveText("100%");
+    await page.getByRole("button", { name: "Zoom out" }).click();
+    await expect(zoomLevel).toHaveText("90%");
+    await expect
+      .poll(() =>
+        page
+          .locator('iframe[title^="Prototype preview"]')
+          .evaluate(
+            (element) =>
+              (element as HTMLIFrameElement).contentDocument?.documentElement.style.zoom ?? "",
+          ),
+      )
+      .toBe("0.9");
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(zoomLevel).toHaveText("100%");
+
+    const section = page.getByTestId("review-canvas-section");
+    await page.getByRole("button", { name: "Fullscreen" }).click();
+    await expect(section).toHaveAttribute("data-fullscreen", "true");
+    await expect(page.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
+    await expect(zoomLevel).toBeVisible();
+
+    await page.getByRole("button", { name: "Place pin" }).click();
+    await page.getByTestId("pin-placement-overlay").click({ position: { x: 120, y: 120 } });
+    await expect(section).toHaveAttribute("data-fullscreen", "false");
+    await expect(page.getByLabel("Comment")).toBeEnabled();
+
+    await page.getByRole("button", { name: "Fullscreen" }).click();
+    await expect(section).toHaveAttribute("data-fullscreen", "true");
+    await page.keyboard.press("Escape");
+    await expect(section).toHaveAttribute("data-fullscreen", "false");
+  });
+
   test("rejects unsupported comment attachments without creating a comment", async ({ page }) => {
     const conceptName = `Attachment Validation ${Date.now()}`;
     const attachmentPath = createAttachment("bad.bin", "not an allowed review attachment");
