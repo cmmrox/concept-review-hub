@@ -114,9 +114,12 @@ async function uploadReadyConcept(page: Page, conceptName: string, heading = "Co
 }
 
 async function addPinnedComment(page: Page, body: string) {
-  await page.getByRole("button", { name: "Place pin" }).click();
-  await expect(page.getByTestId("pin-placement-overlay")).toBeVisible();
-  await page.getByTestId("pin-placement-overlay").click({ position: { x: 220, y: 160 } });
+  await page.getByRole("button", { name: "Annotate", exact: true }).click();
+  await page
+    .frameLocator('iframe[title^="Prototype preview"]')
+    .locator("main h1")
+    .click();
+  await expect(page.getByTestId("selected-element-chip")).toBeVisible();
   await expect(page.getByLabel("Comment")).toBeEnabled();
   await page.getByLabel("Comment").fill(body);
   await page.getByRole("button", { name: "Add comment" }).click();

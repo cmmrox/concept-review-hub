@@ -29,8 +29,13 @@ const commentSchema = z.object({
   targetType: z.nativeEnum(CommentTargetType).default(CommentTargetType.AREA),
   x: z.coerce.number().int().min(0).optional(),
   y: z.coerce.number().int().min(0).optional(),
-  viewportWidth: z.coerce.number().int().min(1).max(10000).optional(),
-  viewportHeight: z.coerce.number().int().min(1).max(10000).optional(),
+  // Document dimensions at zoom 1; long prototype pages can be far taller
+  // than a screen, so the bound is generous. Keep in sync with
+  // `maxStoredDimension` in pin-geometry.ts.
+  viewportWidth: z.coerce.number().int().min(1).max(100000).optional(),
+  viewportHeight: z.coerce.number().int().min(1).max(100000).optional(),
+  selector: z.string().trim().max(1000).optional(),
+  textSnippet: z.string().trim().max(300).optional(),
   isInternal: z.coerce.boolean().default(false),
 });
 
@@ -88,8 +93,13 @@ export async function createCommentAction(formData: FormData) {
     y: formData.get("y"),
     viewportWidth: formData.get("viewportWidth"),
     viewportHeight: formData.get("viewportHeight"),
+    selector: formData.get("selector") ?? undefined,
+    textSnippet: formData.get("textSnippet") ?? undefined,
     isInternal: formData.get("isInternal") === "on",
   });
+  if (input.targetType === CommentTargetType.ELEMENT && !input.selector) {
+    redirect(`/concepts/${input.conceptId}/review?pageId=${input.pageId}&error=element-selector-missing`);
+  }
   const attachment = attachmentFromForm(formData);
   if (attachment.error) {
     redirect(`/concepts/${input.conceptId}/review?pageId=${input.pageId}&error=${attachment.error}`);
@@ -131,6 +141,10 @@ export async function createCommentAction(formData: FormData) {
           input.targetType === CommentTargetType.PAGE ? null : input.viewportWidth ?? 1,
         viewportHeight:
           input.targetType === CommentTargetType.PAGE ? null : input.viewportHeight ?? 1,
+        selector:
+          input.targetType === CommentTargetType.ELEMENT ? input.selector ?? null : null,
+        textSnippet:
+          input.targetType === CommentTargetType.ELEMENT ? input.textSnippet || null : null,
         body: input.body,
         isInternal: input.isInternal,
       },

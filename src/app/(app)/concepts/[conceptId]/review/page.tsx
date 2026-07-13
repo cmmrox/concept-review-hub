@@ -93,6 +93,8 @@ export default async function ReviewPage({
       y: number;
       viewportWidth: number;
       viewportHeight: number;
+      targetType: string;
+      selector: string | null;
     }>
   >((accumulator, comment) => {
     if (
@@ -112,6 +114,8 @@ export default async function ReviewPage({
         y: comment.y,
         viewportWidth: comment.viewportWidth,
         viewportHeight: comment.viewportHeight,
+        targetType: comment.targetType,
+        selector: comment.selector,
       },
     ];
   }, []);
@@ -192,9 +196,11 @@ export default async function ReviewPage({
             ? "Attachment type is not allowed."
             : error === "attachment-too-large"
               ? "Attachment must be 8 MB or smaller."
-              : error.startsWith("Too many")
-                ? error
-                : "The review action could not be completed."}
+              : error === "element-selector-missing"
+                ? "Select an element on the prototype before adding an element annotation."
+                : error.startsWith("Too many")
+                  ? error
+                  : "The review action could not be completed."}
         </div>
       ) : null}
 
@@ -210,13 +216,13 @@ export default async function ReviewPage({
         <div className="border-b border-border p-4">
           <h2 className="font-semibold">Comments for {pageDisplayLabel(selectedPage)}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Threads are ordered by when reviewers placed their pins.
+            Threads are ordered by when reviewers added them.
           </p>
         </div>
         <div className="divide-y divide-border">
           {comments.length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground">
-              No comments yet. Place the first pin on the prototype canvas.
+              No comments yet. Annotate an element or add a page note to get started.
             </div>
           ) : (
             comments.map((comment, index) => {
@@ -231,11 +237,19 @@ export default async function ReviewPage({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold">
-                      {comment.targetType === "PAGE" ? `Page note ${index + 1}` : `Pin ${index + 1}`}
+                      {comment.targetType === "PAGE"
+                        ? `Page note ${index + 1}`
+                        : comment.targetType === "ELEMENT"
+                          ? `Element note ${index + 1}`
+                          : `Pin ${index + 1}`}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {comment.author?.name ?? comment.author?.email ?? "Unknown reviewer"} ·{" "}
-                      {comment.targetType === "PAGE" ? "Page note" : "Area pin"}
+                      {comment.targetType === "PAGE"
+                        ? "Page note"
+                        : comment.targetType === "ELEMENT"
+                          ? "Element annotation"
+                          : "Area pin"}
                     </p>
                   </div>
                   <span className="rounded bg-muted px-2 py-1 text-xs font-medium" data-testid="comment-status">
@@ -246,6 +260,16 @@ export default async function ReviewPage({
                   <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-800">
                     Target drift: this comment was created on an older version.
                   </p>
+                ) : null}
+                {comment.targetType === "ELEMENT" && comment.selector ? (
+                  <div className="mt-3 rounded border border-border bg-muted/60 p-2 text-xs" data-testid="comment-element-target">
+                    <p className="truncate font-mono text-muted-foreground" title={comment.selector}>
+                      {comment.selector}
+                    </p>
+                    {comment.textSnippet ? (
+                      <p className="mt-1 text-muted-foreground">“{comment.textSnippet}”</p>
+                    ) : null}
+                  </div>
                 ) : null}
                 <p className="mt-3 text-sm leading-6">{comment.body}</p>
                 {comment.attachments.length > 0 ? (

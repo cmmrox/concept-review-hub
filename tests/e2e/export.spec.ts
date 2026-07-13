@@ -60,13 +60,19 @@ async function uploadReadyConceptWithComment(page: Page, conceptName: string) {
   await page.getByRole("link", { name: "Ingestion review" }).click();
   await expect(page.getByText("Run: COMPLETED", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Open review" }).click();
-  await page.getByRole("button", { name: "Place pin" }).click();
-  await expect(page.getByTestId("pin-placement-overlay")).toBeVisible();
-  await page.getByTestId("pin-placement-overlay").click({ position: { x: 220, y: 160 } });
+  await page.getByRole("button", { name: "Page note" }).click();
   await expect(page.getByLabel("Comment")).toBeEnabled();
   await page.getByLabel("Comment").fill("Export this unresolved review comment.");
   await page.getByRole("button", { name: "Add comment" }).click();
   await expect(page.getByText("Export this unresolved review comment.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Annotate", exact: true }).click();
+  const frame = page.frameLocator('iframe[title^="Prototype preview"]');
+  await frame.getByRole("heading", { name: "Export Home" }).click();
+  await expect(page.getByTestId("selected-element-chip")).toBeVisible();
+  await page.getByLabel("Comment").fill("Export this element annotation.");
+  await page.getByRole("button", { name: "Add comment" }).click();
+  await expect(page.getByText("Export this element annotation.")).toBeVisible();
 }
 
 async function createReviewerSessionForOwnerWorkspace(ownerEmail: string) {
@@ -120,7 +126,7 @@ test.describe("Stage 6 Claude-ready exports", () => {
     await expect(page.getByRole("heading", { name: "Claude-ready feedback package" })).toBeVisible();
     await page.getByRole("button", { name: "Generate export" }).click();
     await expect(page.getByText("COMPLETED").first()).toBeVisible();
-    await expect(page.getByText("2 pages · 1 comments", { exact: true })).toBeVisible();
+    await expect(page.getByText("2 pages · 2 comments", { exact: true })).toBeVisible();
 
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("link", { name: "Download JSON" }).first().click();
@@ -135,13 +141,22 @@ test.describe("Stage 6 Claude-ready exports", () => {
       return Buffer.concat(chunks).toString("utf8");
     }));
 
-    expect(json.schemaVersion).toBe("1.1");
-    expect(json.instructionsForClaude).toContain("prototype structure");
+    expect(json.schemaVersion).toBe("1.2");
+    expect(json.instructionsForClaude).toContain("target.type");
+    expect(json.instructionsForClaude).toContain("CSS selector");
     expect(json.concepts[0].title).toBe(conceptName);
     expect(json.concepts[0].pages).toHaveLength(2);
     expect(json.concepts[0].pages.every((exportedPage: { isReviewEnabled: boolean }) => exportedPage.isReviewEnabled)).toBe(true);
     expect(json.concepts[0].reviewConfigurations[0].pageConfigRevision).toBe(0);
     expect(json.concepts[0].comments[0].body).toBe("Export this unresolved review comment.");
+    expect(json.concepts[0].commentTargetCounts).toEqual({ PAGE: 1, AREA: 0, ELEMENT: 1 });
+    const elementComment = json.concepts[0].comments.find(
+      (comment: { target: { type: string } }) => comment.target.type === "ELEMENT",
+    );
+    expect(elementComment.body).toBe("Export this element annotation.");
+    expect(elementComment.target.selector).toBe("body > main > h1");
+    expect(elementComment.target.textSnippet).toBe("Export Home");
+    expect(elementComment.pagePath).toBe("index.html");
     expect(json.concepts[0].links.length).toBeGreaterThan(0);
     expect(json.concepts[0].ingestion.length).toBeGreaterThan(0);
   });

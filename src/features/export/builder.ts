@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 
-export const exportSchemaVersion = "1.1";
+export const exportSchemaVersion = "1.2";
 
 export type ExportOptions = {
   includeAttachments: boolean;
@@ -54,6 +54,14 @@ function attachmentUrl(storageKey: string) {
   };
 }
 
+function commentTargetCounts(concept: ConceptForExport) {
+  const counts = { PAGE: 0, AREA: 0, ELEMENT: 0 } as Record<string, number>;
+  for (const comment of concept.comments) {
+    counts[comment.targetType] = (counts[comment.targetType] ?? 0) + 1;
+  }
+  return counts;
+}
+
 function conceptToExport(concept: ConceptForExport, options: ExportOptions) {
   return {
     id: concept.id,
@@ -66,6 +74,7 @@ function conceptToExport(concept: ConceptForExport, options: ExportOptions) {
     indexTheme: concept.indexTheme,
     pageCount: concept.pageCount,
     commentCount: concept.commentCount,
+    commentTargetCounts: commentTargetCounts(concept),
     createdAt: dateValue(concept.createdAt),
     updatedAt: dateValue(concept.updatedAt),
     lastActivityAt: dateValue(concept.lastActivityAt),
@@ -231,8 +240,13 @@ export async function buildConceptExport({
   return {
     schemaVersion: exportSchemaVersion,
     generatedAt: new Date().toISOString(),
-    instructionsForClaude:
-      "Use this package to review the prototype structure, summarize open feedback, identify unresolved design and implementation risks, and propose prioritized next actions. Preserve page paths, comment ids, and attachment storage keys when referencing evidence.",
+    instructionsForClaude: [
+      "This package contains reviewer feedback on an HTML prototype. Apply the feedback to improve the design.",
+      "For each concept, iterate over `comments` (skip status RESOLVED, REJECTED, and ARCHIVED unless asked otherwise) and treat each comment `body` as a change request for the page identified by `pagePath`.",
+      "Interpret `target.type` as follows: PAGE means the feedback applies to the whole page. AREA means it applies near the point (`target.x`, `target.y`) within the page document, whose full size at review time was `target.viewportWidth` x `target.viewportHeight` pixels. ELEMENT means it applies to the exact DOM node located by the CSS selector in `target.selector`; `target.textSnippet` is the element's visible text at review time and helps confirm you found the right node if the markup shifted.",
+      "Read `replies` for clarifications or decisions that refine the original request before acting on it.",
+      "Preserve page paths, comment ids, and attachment storage keys when referencing evidence, and summarize any comment you could not apply with the reason.",
+    ].join(" "),
     exportScope: {
       type: "concept",
       conceptId: concept.id,
