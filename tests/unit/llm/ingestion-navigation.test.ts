@@ -139,6 +139,13 @@ describe("ingestion navigation LLM helpers", () => {
 
   it("falls back for recoverable Codex SDK runtime failures when auth is required", () => {
     expect(shouldFallbackFromCodexError(new Error("You've hit your usage limit."), true)).toBe(true);
+    expect(
+      shouldFallbackFromCodexError(
+        new Error("Selected model is at capacity. Please try a different model."),
+        true,
+      ),
+    ).toBe(true);
+    expect(shouldFallbackFromCodexError(new Error("The model is overloaded."), true)).toBe(true);
     expect(shouldFallbackFromCodexError(new DOMException("Timed out", "TimeoutError"), true)).toBe(true);
     expect(shouldFallbackFromCodexError(new Error("Codex selected an unknown entry file: missing.html"), true)).toBe(
       true,

@@ -110,6 +110,40 @@ test.describe("Stage 5 share links and guest review", () => {
     await context.close();
   });
 
+  test("hides internal reviewer notes from guests while public notes remain visible", async ({
+    browser,
+    page,
+  }) => {
+    const conceptName = `Shared Internal Concept ${Date.now()}`;
+
+    await registerOwner(page, "share-internal-owner");
+    await uploadReadyConcept(page, conceptName);
+
+    // Leave one internal reviewer note and one public reviewer note on the entry page.
+    await page.getByRole("link", { name: "Open review" }).click();
+    await expect(page).toHaveURL(/\/review/);
+
+    await page.getByRole("button", { name: "Page note" }).click();
+    await page.getByLabel("Comment").fill("Internal reviewer note about pricing");
+    await page.getByRole("checkbox", { name: /Internal note/ }).check();
+    await page.getByRole("button", { name: "Add comment" }).click();
+    await expect(page.getByText("Internal reviewer note about pricing")).toBeVisible();
+
+    await page.getByRole("button", { name: "Page note" }).click();
+    await page.getByLabel("Comment").fill("Public note visible to guests");
+    await page.getByRole("button", { name: "Add comment" }).click();
+    await expect(page.getByText("Public note visible to guests")).toBeVisible();
+
+    // Share with the default "hide internal comments" behavior enabled.
+    await page.getByRole("link", { name: "Concept detail" }).click();
+    const token = await createShareLink({ page, permission: "COMMENT" });
+
+    const { context, guestPage } = await openGuestPage(browser, token);
+    await expect(guestPage.getByText("Public note visible to guests")).toBeVisible();
+    await expect(guestPage.getByText("Internal reviewer note about pricing")).toHaveCount(0);
+    await context.close();
+  });
+
   test("enforces view-only links and gives guests responsive concept viewing controls", async ({
     browser,
     page,

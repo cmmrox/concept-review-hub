@@ -31,6 +31,7 @@ const commentSchema = z.object({
   y: z.coerce.number().int().min(0).optional(),
   viewportWidth: z.coerce.number().int().min(1).max(10000).optional(),
   viewportHeight: z.coerce.number().int().min(1).max(10000).optional(),
+  isInternal: z.coerce.boolean().default(false),
 });
 
 const replySchema = z.object({
@@ -87,6 +88,7 @@ export async function createCommentAction(formData: FormData) {
     y: formData.get("y"),
     viewportWidth: formData.get("viewportWidth"),
     viewportHeight: formData.get("viewportHeight"),
+    isInternal: formData.get("isInternal") === "on",
   });
   const attachment = attachmentFromForm(formData);
   if (attachment.error) {
@@ -130,6 +132,7 @@ export async function createCommentAction(formData: FormData) {
         viewportHeight:
           input.targetType === CommentTargetType.PAGE ? null : input.viewportHeight ?? 1,
         body: input.body,
+        isInternal: input.isInternal,
       },
     });
 

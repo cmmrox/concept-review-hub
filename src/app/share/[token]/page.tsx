@@ -95,7 +95,10 @@ export default async function GuestSharePage({
           ...(shareLink.hideInternalComments ? { isInternal: false } : {}),
         },
         include: {
-          replies: { orderBy: { createdAt: "asc" } },
+          replies: {
+            where: shareLink.hideInternalComments ? { isInternal: false } : {},
+            orderBy: { createdAt: "asc" },
+          },
         },
         orderBy: { createdAt: "asc" },
       })

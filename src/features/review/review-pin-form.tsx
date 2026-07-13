@@ -395,6 +395,19 @@ export function ReviewPinForm({
               type="file"
             />
           </label>
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-muted-foreground">
+            <input
+              className="mt-0.5"
+              disabled={!draftPin && !pageNote}
+              name="isInternal"
+              type="checkbox"
+              value="on"
+            />
+            <span>
+              Internal note{" "}
+              <span className="text-xs">(hidden from guests when a share link hides internal notes)</span>
+            </span>
+          </label>
           <Button className="w-full" disabled={!draftPin && !pageNote} type="submit">
             Add comment
           </Button>

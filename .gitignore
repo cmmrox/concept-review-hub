@@ -25,6 +25,7 @@ coverage
 playwright-report
 test-results
 .playwright-cli
+.playwright-mcp
 
 # Local runtime storage (uploaded ZIPs, extracted assets, thumbnails, exports)
 storage

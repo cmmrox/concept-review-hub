@@ -18,7 +18,10 @@ export function shouldFallbackFromCodexError(error: unknown, authRequired: boole
     message.includes("usage limit") ||
     message.includes("rate limit") ||
     message.includes("quota") ||
+    message.includes("capacity") ||
     message.includes("temporarily unavailable") ||
+    message.includes("overloaded") ||
+    message.includes("try again") ||
     message.includes("timed out") ||
     message.includes("timeout") ||
     message.includes("abort") ||
