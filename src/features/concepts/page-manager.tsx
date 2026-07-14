@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   savePageConfigurationAction,
 } from "@/features/concepts/page-management-actions";
@@ -184,6 +185,7 @@ export function PageManager({
                 Cancel
               </Button>
               <Button disabled={!isDirty || !isValid || isPending} form="page-configuration-form" size="sm" type="submit">
+                {isPending ? <Spinner label="" size="sm" /> : null}
                 {isPending ? "Saving…" : "Save changes"}
               </Button>
             </div>

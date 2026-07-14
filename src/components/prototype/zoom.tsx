@@ -48,6 +48,7 @@ export function usePrototypeZoom() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [zoom, setZoom] = useState(1);
   const [zoomMode, setZoomMode] = useState<ZoomMode>("fit");
+  const [frameLoaded, setFrameLoaded] = useState(false);
   const zoomRef = useRef(zoom);
   const zoomModeRef = useRef<ZoomMode>(zoomMode);
   const pinchStartRef = useRef<{ distance: number; zoom: number } | null>(null);
@@ -100,6 +101,7 @@ export function usePrototypeZoom() {
 
   const handleIframeLoad = useCallback(() => {
     removeFrameGestureListenersRef.current?.();
+    setFrameLoaded(true);
     const iframe = iframeRef.current;
     const frameDocument = iframe?.contentDocument;
     if (!iframe || !frameDocument) {
@@ -182,9 +184,11 @@ export function usePrototypeZoom() {
     applyZoom,
     changeZoom,
     fitConceptToViewer,
+    frameLoaded,
     handleIframeLoad,
     iframeRef,
     refitIfFit,
+    setFrameLoaded,
     zoom,
     zoomMode,
   };

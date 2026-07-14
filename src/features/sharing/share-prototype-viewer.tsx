@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Expand, Minimize2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { usePrototypeZoom, ZoomControls, ZOOM_STEP } from "@/components/prototype/zoom";
 import { cn } from "@/lib/cn";
 import { resolvePageDisplayName } from "@/lib/friendly-page-name";
@@ -45,14 +46,22 @@ export function SharePrototypeViewer({
     applyZoom,
     changeZoom,
     fitConceptToViewer,
+    frameLoaded,
     handleIframeLoad,
     iframeRef,
     refitIfFit,
+    setFrameLoaded,
     zoom,
     zoomMode,
   } = usePrototypeZoom();
 
   const activePage = pages.find((page) => page.id === activePageId) ?? selectedPage;
+
+  // Reset the loading overlay whenever the previewed page changes so the
+  // spinner reappears while the next prototype page loads in the iframe.
+  useEffect(() => {
+    setFrameLoaded(false);
+  }, [activePage.path, setFrameLoaded]);
   const activeIndex = Math.max(0, pages.findIndex((page) => page.id === activePage.id));
   const canGoPrevious = activeIndex > 0;
   const canGoNext = activeIndex < pages.length - 1;
@@ -131,17 +140,28 @@ export function SharePrototypeViewer({
   );
 
   const iframe = (
-    <iframe
-      className={cn(
-        "w-full rounded border border-border bg-white",
-        isFullscreen ? "h-full border-white/10" : "h-[65dvh] sm:h-[680px]",
-      )}
-      onLoad={handleIframeLoad}
-      ref={iframeRef}
-      sandbox="allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
-      src={`/api/share/${token}/files/${activePage.path}`}
-      title={`Shared prototype preview: ${pageDisplayLabel(activePage)}`}
-    />
+    <div className={cn("relative w-full", isFullscreen ? "h-full" : "h-[65dvh] sm:h-[680px]")}>
+      <iframe
+        className={cn(
+          "h-full w-full rounded border border-border bg-white",
+          isFullscreen && "border-white/10",
+        )}
+        onLoad={handleIframeLoad}
+        ref={iframeRef}
+        sandbox="allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
+        src={`/api/share/${token}/files/${activePage.path}`}
+        title={`Shared prototype preview: ${pageDisplayLabel(activePage)}`}
+      />
+      {!frameLoaded ? (
+        <div
+          className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded bg-white/70 text-muted-foreground backdrop-blur-sm"
+          data-testid="share-frame-loading"
+        >
+          <Spinner size="lg" />
+          <p className="text-sm font-medium">Loading prototype…</p>
+        </div>
+      ) : null}
+    </div>
   );
 
   return (

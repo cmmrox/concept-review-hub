@@ -3,6 +3,7 @@ import { CommentStatus, CommentTargetType } from "@prisma/client";
 
 import { ActivityRefresh } from "@/components/app-shell/activity-refresh";
 import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { requireSession } from "@/features/auth/session";
 import { markNotificationReadAction } from "@/features/notifications/actions";
 import { resolvePageDisplayName } from "@/lib/friendly-page-name";
@@ -236,9 +237,9 @@ export default async function FeedbackPage({
                     {!notification.readAt ? (
                       <form action={markNotificationReadAction}>
                         <input name="notificationId" type="hidden" value={notification.id} />
-                        <Button size="sm" type="submit">
+                        <SubmitButton pendingLabel="Marking…" size="sm">
                           Mark read
-                        </Button>
+                        </SubmitButton>
                       </form>
                     ) : (
                       <span className="rounded bg-muted px-2 py-1 text-xs font-medium">Read</span>

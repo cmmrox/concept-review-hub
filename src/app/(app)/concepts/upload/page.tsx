@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { requireWorkspaceRole } from "@/features/auth/session";
 import { uploadConceptAction } from "@/features/ingestion/actions";
 
@@ -47,9 +47,9 @@ export default async function UploadConceptPage({
             type="file"
           />
         </div>
-        <Button className="mt-6" type="submit">
+        <SubmitButton className="mt-6" pendingLabel="Ingesting concept…">
           Start ingestion
-        </Button>
+        </SubmitButton>
       </form>
       <aside className="rounded border border-border bg-background p-5 shadow-panel">
         <h2 className="font-semibold">Ingestion pipeline</h2>

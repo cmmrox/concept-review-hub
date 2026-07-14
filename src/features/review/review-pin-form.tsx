@@ -15,6 +15,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { usePrototypeZoom, ZoomControls, ZOOM_STEP } from "@/components/prototype/zoom";
 import { createCommentAction } from "@/features/review/actions";
 import {
@@ -129,6 +131,7 @@ export function ReviewPinForm({
     applyZoom,
     changeZoom,
     fitConceptToViewer,
+    frameLoaded,
     handleIframeLoad,
     iframeRef,
     refitIfFit,
@@ -614,6 +617,15 @@ export function ReviewPinForm({
               src={iframeSrc}
               title={`Prototype preview: ${pageTitle}`}
             />
+            {!frameLoaded ? (
+              <div
+                className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-white/70 text-muted-foreground backdrop-blur-sm"
+                data-testid="prototype-frame-loading"
+              >
+                <Spinner size="lg" />
+                <p className="text-sm font-medium">Loading prototype…</p>
+              </div>
+            ) : null}
             {pins.map((pin) => {
               const placement = pinPlacements[pin.id];
               if (!placement) {
@@ -751,9 +763,9 @@ export function ReviewPinForm({
               <span className="text-xs">(hidden from guests when a share link hides internal notes)</span>
             </span>
           </label>
-          <Button className="w-full" disabled={!canComment} type="submit">
+          <SubmitButton className="w-full" disabled={!canComment} pendingLabel="Adding comment…">
             Add comment
-          </Button>
+          </SubmitButton>
           <Button
             className="w-full"
             disabled={!canComment || !hasText || enhancePending}
@@ -761,7 +773,11 @@ export function ReviewPinForm({
             type="button"
             variant="secondary"
           >
-            <Sparkles aria-hidden="true" className="h-4 w-4" />
+            {enhancePending ? (
+              <Spinner label="" size="sm" />
+            ) : (
+              <Sparkles aria-hidden="true" className="h-4 w-4" />
+            )}
             {enhancePending ? "Enhancing…" : "Enhance with AI"}
           </Button>
           {enhanceMessage ? (

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { loginAction } from "@/features/auth/actions";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export default async function LoginPage({
   searchParams,
@@ -54,9 +54,9 @@ export default async function LoginPage({
             required
             type="password"
           />
-          <Button className="mt-6 w-full" type="submit">
+          <SubmitButton className="mt-6 w-full" pendingLabel="Signing in…">
             Continue
-          </Button>
+          </SubmitButton>
           <p className="mt-4 text-center text-sm text-muted-foreground">
             New workspace?{" "}
             <Link className="font-medium text-primary" href="/register">

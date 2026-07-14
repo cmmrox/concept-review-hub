@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { deleteConceptAction } from "@/features/concepts/deletion-actions";
 
 export function DeleteConceptForm({ conceptId, conceptTitle }: { conceptId: string; conceptTitle: string }) {
@@ -23,9 +23,14 @@ export function DeleteConceptForm({ conceptId, conceptTitle }: { conceptId: stri
         onChange={(event) => setConfirmation(event.target.value)}
         value={confirmation}
       />
-      <Button className="w-full" disabled={!confirmed} type="submit" variant="danger">
+      <SubmitButton
+        className="w-full"
+        disabled={!confirmed}
+        pendingLabel="Deleting…"
+        variant="danger"
+      >
         Delete concept permanently
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

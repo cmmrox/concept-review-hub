@@ -2,6 +2,7 @@ import { WorkspaceRole } from "@prisma/client";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { createInvitationAction } from "@/features/auth/actions";
 import { requireWorkspaceRole } from "@/features/auth/session";
@@ -266,15 +267,15 @@ export default async function SettingsPage({
                         <option value={WorkspaceRole.ADMIN}>Admin</option>
                         <option value={WorkspaceRole.REVIEWER}>Reviewer</option>
                       </select>
-                      <Button size="sm" type="submit" variant="secondary">
+                      <SubmitButton pendingLabel="Saving…" size="sm" variant="secondary">
                         Save
-                      </Button>
+                      </SubmitButton>
                     </form>
                     <form action={removeMemberAction}>
                       <input name="memberId" type="hidden" value={member.id} />
-                      <Button size="sm" type="submit" variant="ghost">
+                      <SubmitButton pendingLabel="Removing…" size="sm" variant="ghost">
                         Remove
-                      </Button>
+                      </SubmitButton>
                     </form>
                   </div>
                 ) : (
@@ -310,9 +311,9 @@ export default async function SettingsPage({
                 <option value={WorkspaceRole.REVIEWER}>Reviewer</option>
               </select>
             </label>
-            <Button className="mt-5 w-full" type="submit">
+            <SubmitButton className="mt-5 w-full" pendingLabel="Sending invite…">
               Invite member
-            </Button>
+            </SubmitButton>
           </form>
 
           <form action={updateWorkspaceLimitsAction} className="rounded border border-border bg-background p-4 shadow-panel">
@@ -343,9 +344,14 @@ export default async function SettingsPage({
                 type="number"
               />
             </label>
-            <Button className="mt-5 w-full" disabled={!canManageRoles} type="submit" variant="secondary">
+            <SubmitButton
+              className="mt-5 w-full"
+              disabled={!canManageRoles}
+              pendingLabel="Saving limits…"
+              variant="secondary"
+            >
               Save limits
-            </Button>
+            </SubmitButton>
           </form>
 
           <div className="rounded border border-border bg-background p-4 shadow-panel">

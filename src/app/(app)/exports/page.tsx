@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { requireWorkspaceRole } from "@/features/auth/session";
 import { generateExportAction } from "@/features/export/actions";
 import { exportSchemaVersion } from "@/features/export/builder";
@@ -99,7 +100,7 @@ export default async function ExportsPage({
                   </label>
                 ))}
               </div>
-              <Button type="submit">Generate export</Button>
+              <SubmitButton pendingLabel="Generating export…">Generate export</SubmitButton>
             </form>
           )}
         </section>

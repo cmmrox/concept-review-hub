@@ -55,3 +55,10 @@ select {
   outline-color: hsl(var(--accent));
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin,
+  .animate-pulse {
+    animation-duration: 1.6s;
+  }
+}
+

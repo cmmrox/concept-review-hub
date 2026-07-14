@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { registerAction } from "@/features/auth/actions";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export default async function RegisterPage({
   searchParams,
@@ -67,9 +67,9 @@ export default async function RegisterPage({
             type="text"
           />
         </label>
-        <Button className="mt-6 w-full" type="submit">
+        <SubmitButton className="mt-6 w-full" pendingLabel="Creating workspace…">
           Create workspace
-        </Button>
+        </SubmitButton>
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Already have an account?{" "}
           <Link className="font-medium text-primary" href="/login">
